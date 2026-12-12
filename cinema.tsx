@@ -16,12 +16,10 @@ const captions = [
   [0, 0, 17, 35],
   [39, 52, 71, 87],
   [91, 103, 126, 140],
-  [141, 147, 155, 164],
-  [172, 185, 191, 192],
 ];
 function syncTitles(i: number) {
   const story = document.querySelector<HTMLElement>(".journey");
-  if (story) story.dataset.finished = String(i >= 181);
+  if (story) story.dataset.finished = String(i >= 105);
 
   document.querySelectorAll<HTMLElement>(".storyTitle").forEach((el, k) => {
     const [a, b, c, d] = captions[k];
@@ -76,9 +74,9 @@ export function Film({ screen, opening }) {
       let i: number;
       if (screen === "home") {
         pos = motionOff
-          ? [0, 60, 110, 150, 191][Math.round(target * 4)] / 191
+          ? [0, 60, 110][Math.round(target * 2)] / 110
           : pos + (target - pos) * 0.14;
-        i = Math.round(pos * (frames.length - 1));
+        i = Math.round(pos * 110);
       } else if (screen === "lobby") i = 64;
       else if (screen === "draw" || screen === "finale") {
         i = opening
@@ -135,12 +133,12 @@ export function Film({ screen, opening }) {
   );
 }
 
-export function Journey({ offline, M, startDemo, recent }) {
+export function Journey({ offline, M, startDemo, claim, busy, last }) {
   function advance() {
     const frame = Number(document.querySelector("canvas")?.dataset.frame || 0);
-    const next = [60, 110, 150, 191].find((n) => n > frame + 3) ?? 191;
+    const next = [60, 110].find((n) => n > frame + 3) ?? 110;
     scrollTo({
-      top: ((document.documentElement.scrollHeight - innerHeight) * next) / 191,
+      top: ((document.documentElement.scrollHeight - innerHeight) * next) / 110,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",
@@ -165,12 +163,6 @@ export function Journey({ offline, M, startDemo, recent }) {
         <br />
         <em>Keep it secret.</em>
       </h2>
-      <h2 className="storyTitle">
-        One gift, <em>just for them.</em>
-      </h2>
-      <h2 className="storyTitle">
-        Let the <em>giving begin.</em>
-      </h2>
       <button className="scrollPrompt" onClick={advance}>
         Scroll
         <ChevronDown aria-hidden="true" />
@@ -189,20 +181,38 @@ export function Journey({ offline, M, startDemo, recent }) {
           </>
         ) : (
           <>
-            <button className="lead" onClick={() => M("Host an exchange")}>
-              Host an exchange
-              <ArrowRight aria-hidden="true" />
-            </button>
-            <button className="soft" onClick={() => M("Join an exchange")}>
-              <Ticket aria-hidden="true" />
-              Join an exchange
-            </button>
-            {Object.keys(recent).length > 0 && (
-              <button className="soft" onClick={() => M("My games")}>
-                <Users aria-hidden="true" />
-                My games
+            <form
+              className="claim"
+              onSubmit={(e) => {
+                e.preventDefault();
+                claim(String(new FormData(e.currentTarget).get("secret")));
+              }}
+            >
+              <label>
+                <Ticket />
+                <input
+                  name="secret"
+                  defaultValue={
+                    new URLSearchParams(location.hash.slice(1)).get("invite") ||
+                    ""
+                  }
+                  aria-label="Secret code"
+                  autoComplete="off"
+                  required
+                  maxLength={64}
+                  placeholder="Enter your secret code"
+                />
+              </label>
+              <button disabled={busy} className="lead">
+                Open my gift <ArrowRight />
               </button>
-            )}
+            </form>
+            <div className="under">
+              <button onClick={() => M("Admin access")}>Admin access</button>
+              {last && (
+                <button onClick={() => M("Saved match")}>My match</button>
+              )}
+            </div>
           </>
         )}
       </div>

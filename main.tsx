@@ -1,3 +1,4 @@
+import { Admin } from "./admin";
 import { Friends } from "./friends";
 import React, { useEffect, useState as state, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -49,6 +50,7 @@ type Game = {
   wish?: string;
   messages: string[];
   step: number;
+  managed?: boolean;
   recipient?: { name: string; wish?: string };
 };
 const day = (d = new Date()) =>
@@ -118,7 +120,9 @@ async function auth() {
           typeof x === "string" &&
           /^http:\/\/([0-9]+\.){3}[0-9]+:[0-9]+$/.test(x),
       );
-    client = url ? createClient(url, pub) : null;
+    client = url
+      ? createClient(url, pub, { auth: { detectSessionInUrl: false } })
+      : null;
   }
   if (client) {
     const session =
@@ -226,7 +230,7 @@ function FestiveModal({ title, close, children }) {
     </Dialog.Root>
   );
 }
-function ParticipantAvatar({ name, i, you }) {
+function ParticipantAvatar({ name, i, you, managed }) {
   return (
     <div className="avatar">
       <div style={{ animationDelay: -i * 0.4 + "s" }}>
@@ -235,7 +239,7 @@ function ParticipantAvatar({ name, i, you }) {
       </div>
       {name}
       {you ? " (you)" : ""}
-      <small>{!i ? "Host · " : ""}Ready</small>
+      <small>{managed ? "Player" : !i ? "Host · Ready" : "Ready"}</small>
     </div>
   );
 }
@@ -436,7 +440,14 @@ function App() {
   const [g, set] = state<Game>(null),
     [screen, go] = state("home"),
     [modal, M] = state(
-      invite ? (offline ? "Play with friends" : "Join an exchange") : "",
+      invite
+        ? offline
+          ? "Play with friends"
+          : "Join an exchange"
+        : (location.hash === "#admin" || location.search === "?admin=1") &&
+            !offline
+          ? "Admin access"
+          : "",
     ),
     [sound, S] = state(true),
     [busy, B] = state(false),
@@ -447,6 +458,7 @@ function App() {
     [recent, R] = state<Record<string, string>>(
       JSON.parse(localStorage.games || "{}"),
     );
+  const [personal, remember] = state<string>(localStorage.santaLast || "");
   const seq = useRef(0),
     timer = useRef<any>(null),
     reduced = useReducedMotion(),
@@ -457,11 +469,13 @@ function App() {
     timer.current = setTimeout(() => T(""), 3800);
   }
   function home() {
+    P(-1);
     seq.current++;
     set(null);
     go("home");
     M("");
     B(false);
+    params.delete("invite");
     history.replaceState(null, "", location.pathname);
   }
   useEffect(() => {
@@ -482,6 +496,62 @@ function App() {
     }, 5000);
     return () => clearInterval(t);
   }, [g?.code, busy]);
+  useEffect(() => {
+    if (!offline && params.has("invite")) {
+      const link = () => scrollTo(0, document.documentElement.scrollHeight);
+      const frame = requestAnimationFrame(link);
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
+  async function claim(ticket: string) {
+    if (busy) return;
+    const n = ++seq.current;
+    B(true);
+    try {
+      const result = await requestJSON("/api", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (await auth()),
+        },
+        body: JSON.stringify({ op: "redeem", ticket }),
+      });
+      if (seq.current !== n) return;
+      localStorage.santaLast = result.code;
+      remember(result.code);
+      history.replaceState(null, "", location.pathname);
+      const next = await api({ op: "read", code: result.code });
+      if (seq.current !== n) return;
+      set(next);
+      M("");
+      go("draw");
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      B(false);
+    }
+  }
+  useEffect(() => {
+    if (screen !== "draw" || !g?.managed) return;
+    const n = seq.current;
+    const t = setTimeout(() => A(), reduced ? 0 : 1520);
+    const finish = setTimeout(
+      () => {
+        if (n === seq.current) {
+          celebrate(sound);
+          go("mission");
+        }
+      },
+      reduced ? 80 : 4580,
+    );
+    function A() {
+      if (seq.current === n) P(0);
+    }
+    return () => {
+      clearTimeout(t);
+      clearTimeout(finish);
+    };
+  }, [screen, g?.code, reduced]);
   function startDemo() {
     set({
       title: "North Pole Club",
@@ -538,6 +608,7 @@ function App() {
         R(games);
         go("lobby");
         I([]);
+        if (op === "read" && r.managed) go("mission");
         if (op === "join") {
           celebrate(sound);
           notify("You’re in!");
@@ -626,7 +697,9 @@ function App() {
             transition={{ duration: 0.24 }}
           >
             {screen === "home" ? (
-              <Journey {...{ offline, M, startDemo, recent }} />
+              <Journey
+                {...{ offline, M, startDemo, claim, busy, last: personal }}
+              />
             ) : (
               <>
                 <button
@@ -652,11 +725,13 @@ function App() {
                     <h2>{g.title}</h2>
                     <Details g={g} />
                     <CountdownTimer date={g.date} now={now} />
-                    {!g.recipient && !demo && (
+                    {!g.recipient && !demo && !g.managed && (
                       <InviteCodeCard g={g} notify={notify} />
                     )}
                     <div className="row">
-                      <strong>{g.players.length} joined</strong>
+                      <strong>
+                        {g.players.length} {g.managed ? "players" : "joined"}
+                      </strong>
                       <span>
                         {g.recipient
                           ? "Draw complete"
@@ -680,6 +755,7 @@ function App() {
                           name={name}
                           i={i}
                           you={i === g.i}
+                          managed={g.managed}
                         />
                       ))}
                     </div>
@@ -696,8 +772,8 @@ function App() {
                       </button>
                     </div>
                     {g.recipient ? (
-                      <ChristmasButton onClick={() => go("draw")}>
-                        <Eye /> Open my gift
+                      <ChristmasButton onClick={() => go("mission")}>
+                        <Eye /> View saved match
                       </ChristmasButton>
                     ) : g.i === 0 ? (
                       <ChristmasButton
@@ -743,18 +819,23 @@ function App() {
                             ? "A gift awaits."
                             : "It’s exchange day."}
                         </h2>
-                        <button
-                          className="present"
-                          aria-label="Open the present"
-                          onClick={() => openGift(0)}
-                        />
-                        <button
-                          className="lead"
-                          disabled={selected >= 0}
-                          onClick={() => openGift(0)}
-                        >
-                          Unwrap your gift <ArrowRight />
-                        </button>
+                        {screen === "draw" && g?.managed ? null : (
+                          <>
+                            {" "}
+                            <button
+                              className="present"
+                              aria-label="Open the present"
+                              onClick={() => openGift(0)}
+                            />
+                            <button
+                              className="lead"
+                              disabled={selected >= 0}
+                              onClick={() => openGift(0)}
+                            >
+                              Unwrap your gift <ArrowRight />
+                            </button>
+                          </>
+                        )}
                       </>
                     )}
                   </div>
@@ -766,7 +847,18 @@ function App() {
       </main>
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Play with friends" ? (
+          {modal === "Admin access" ? (
+            <Admin request={requestJSON} day={day} future={future} />
+          ) : modal === "Saved match" ? (
+            <>
+              <p>
+                Your draw is final. View the same name again on this device.
+              </p>
+              <ChristmasButton onClick={() => act("read", { code: personal })}>
+                View saved match
+              </ChristmasButton>
+            </>
+          ) : modal === "Play with friends" ? (
             <Friends
               close={() => M("")}
               invite={invite}
@@ -775,22 +867,21 @@ function App() {
           ) : modal === "How to play" ? (
             <>
               <p>
-                <b>1. Gather your friends</b>
+                <b>Organizing?</b>
                 <br />
-                Host an exchange and share the code. At least three people must
-                join, including the host.
+                Choose Admin access, add at least three players and lock the
+                draw. Share each private link with its owner.
               </p>
               <p>
-                <b>2. Open your gift</b>
+                <b>Playing?</b>
                 <br />
-                Add your wishlist. Once the host draws, unwrap the gift to see
-                your private match. Your match stays the same.
+                Enter your code or open your link and tap Open my gift. Your
+                match is final. Return on this browser to view it.
               </p>
               <p>
-                <b>3. Make their day</b>
+                <b>Keep it secret.</b>
                 <br />
-                Send a secret note, track your gift and return on exchange day
-                for the finale.
+                Add wishes, exchange anonymous notes and track your gift.
               </p>
               {screen === "home" ? (
                 <>
@@ -805,9 +896,9 @@ function App() {
                   {!offline && (
                     <ChristmasButton
                       kind="plain"
-                      onClick={() => M("Join an exchange")}
+                      onClick={() => M("Admin access")}
                     >
-                      Join an exchange
+                      Admin access
                     </ChristmasButton>
                   )}
                 </>
@@ -815,17 +906,6 @@ function App() {
                 <ChristmasButton onClick={() => M("")}>Got it</ChristmasButton>
               )}
             </>
-          ) : modal === "My games" ? (
-            Object.entries(recent).map(([code, title]) => (
-              <ChristmasButton
-                key={code}
-                kind="plain"
-                onClick={() => act("read", { code })}
-              >
-                {title}
-                <ChevronRight />
-              </ChristmasButton>
-            ))
           ) : modal === "Inbox" ? (
             g.messages.length ? (
               g.messages.map((m, i) => (
@@ -839,8 +919,9 @@ function App() {
           ) : modal.startsWith("Start without") ? (
             <>
               <p>
-                Only the {g.players.length} joined players will be included. All
-                invitations will close permanently.
+                Only the {g.players.length} {g.managed ? "players" : "joined"}{" "}
+                players will be included. All invitations will close
+                permanently.
               </p>
               <ChristmasButton onClick={() => act("draw")}>
                 Draw now

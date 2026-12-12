@@ -1875,3 +1875,187 @@ header nav button:focus-visible {
   margin: auto;
   color: #ffdfa1;
 }
+@keyframes snow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .experience nav .flake:hover svg,
+  .experience nav .flake:focus-visible svg {
+    animation: snow-spin 2.4s linear infinite;
+  }
+}
+.home {
+  height: 345svh;
+}
+.journey .nextActions:has(.claim) {
+  top: auto;
+  bottom: max(3svh, env(safe-area-inset-bottom));
+  width: min(94%, 495px);
+  gap: 5px;
+  flex-direction: column;
+}
+.claim {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 6px 6px 17px;
+  border-radius: 36px;
+  border: 1px solid #ffefc85c;
+  background: #1c110dba;
+  backdrop-filter: blur(24px);
+}
+.claim label,
+.claim label svg,
+.organizer button,
+.under {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.claim label {
+  min-width: 0;
+  flex: 1;
+  color: var(--gold);
+}
+.claim input {
+  border: none;
+  padding: 8px 0;
+  margin: 0;
+  color: white;
+  font: 550 16px N;
+  background: none;
+  min-width: 0;
+}
+.claim input::placeholder {
+  color: #f9efe3c9;
+}
+.claim input:focus {
+  outline: none;
+}
+.claim:focus-within {
+  border-color: #ffe3a4;
+}
+.claim label svg {
+  flex: none;
+  width: 19px;
+}
+.nextActions .claim button.lead {
+  width: auto;
+  min-height: 46px;
+  height: 46px;
+  padding-inline: 18px;
+  font-size: 14px;
+  flex: none;
+}
+.nextActions .under button {
+  background: none;
+  height: 44px;
+  min-height: 44px;
+  width: auto;
+  font: 650 14px N;
+  color: #fff6e6;
+  text-shadow: 0 1px 7px #120702;
+}
+.under button:hover {
+  text-decoration: underline;
+}
+.organizer,
+.organizer form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.organizer h3 {
+  font: 500 29px F;
+}
+.organizer button {
+  min-height: 38px;
+  justify-content: center;
+  font-weight: 650;
+}
+.organizer .btn {
+  height: 48px;
+  min-height: 48px;
+}
+.organizer .entry {
+  display: block;
+  padding: 14px;
+  border: 1px solid #ffffff21;
+  border-radius: 18px;
+  text-align: left;
+  background: #ffffff09;
+  overflow-wrap: anywhere;
+}
+.organizer .entry small {
+  font-size: 12px;
+}
+.organizer .entry .row {
+  flex-wrap: wrap;
+}
+.organizer .code {
+  font: 13px monospace;
+  color: var(--gold);
+}
+.organizer .dangerLink {
+  color: #ffaaa2;
+}
+.organizer .feedback {
+  position: sticky;
+  bottom: 0;
+  background: #35241c;
+  color: #ffe0b6;
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  text-align: center;
+}
+.organizer .row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 7px;
+}
+.organizer .row input[type="email"] {
+  flex: 1.5;
+}
+.journey h2.storyTitle:nth-child(3) {
+  margin-top: 18svh;
+}
+@media (max-width: 480px) {
+  .journey .nextActions:has(.claim) {
+    bottom: 2svh;
+    width: 93%;
+  }
+  .claim {
+    padding-left: 12px;
+  }
+  .nextActions .claim button.lead {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .claim input::placeholder {
+    font-size: 13px;
+  }
+  .claim label {
+    gap: 6px;
+  }
+  .claim label svg {
+    width: 15px;
+  }
+  .organizer .row {
+    gap: 5px;
+  }
+}
+@media (max-height: 520px) {
+  .journey .nextActions:has(.claim) {
+    bottom: 0;
+  }
+  .journey h2.storyTitle:nth-child(3) {
+    margin-top: 24svh;
+  }
+  .claim {
+    padding: 3px 3px 3px 16px;
+  }
+}

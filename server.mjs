@@ -1,3 +1,5 @@
+import { managed, managedOp } from "./managed.mjs";
+import { localAdmin } from "./local-admin.mjs";
 import { networkInterfaces } from "node:os";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:http";
@@ -91,15 +93,31 @@ export async function handleGame(req, res) {
       check(raw.length < 50000);
     }
     const t = req.headers.authorization?.slice(7);
-    let id;
+    const a = JSON.parse(raw);
+    if (!cloud && ["register", "login", "logout"].includes(a.op)) {
+      check(
+        ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip),
+        "Manage this local game on the host computer.",
+      );
+      return res.end(JSON.stringify(await localAdmin(db, a, t || "")));
+    }
+    let id, user;
     if (cloud) {
-      id = (await cloud.auth.getUser(t)).data.user?.id;
+      user = (await cloud.auth.getUser(t)).data.user;
+      id = user?.id;
       check(id, "Please sign in again");
     } else {
       check(/^[a-f0-9]{64}$/.test(t));
       id = createHash("sha256").update(t).digest("hex");
     }
-    res.end(JSON.stringify(await exchange(JSON.parse(raw), id, cloud, db)));
+    if (managedOp(a.op)) {
+      if (!cloud && a.op !== "redeem") {
+        user = await localAdmin(db, a, t);
+        id = user.id;
+      }
+      return res.end(JSON.stringify(await managed(a, id, cloud, db, user)));
+    }
+    res.end(JSON.stringify(await exchange(a, id, cloud, db)));
   } catch (e) {
     res.statusCode = e.cause === 400 ? 400 : 500;
     res.end(

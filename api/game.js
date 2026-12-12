@@ -1,3 +1,4 @@
+import { managed, managedOp } from "../managed.mjs";
 import { settings, send, database, unavailable } from "../cloud.mjs";
 import { exchange } from "../exchange.mjs";
 export default async function handler(req, res) {
@@ -24,15 +25,16 @@ export default async function handler(req, res) {
     if (
       !body ||
       JSON.stringify(body).length > 50000 ||
-      ![
-        "read",
-        "join",
-        "create",
-        "draw",
-        "wish",
-        "progress",
-        "message",
-      ].includes(body.op)
+      (!managedOp(body.op) &&
+        ![
+          "read",
+          "join",
+          "create",
+          "draw",
+          "wish",
+          "progress",
+          "message",
+        ].includes(body.op))
     )
       throw Error();
   } catch {
@@ -43,6 +45,12 @@ export default async function handler(req, res) {
     const { data, error } = await db.auth.getUser(token);
     if (error || !data.user?.id)
       return send(res, 401, { error: "Please sign in again." });
+    if (managedOp(body.op))
+      return send(
+        res,
+        200,
+        await managed(body, data.user.id, db, null, data.user),
+      );
     return send(res, 200, await exchange(body, data.user.id, db));
   } catch (error) {
     if (error.cause === 400) return send(res, 400, { error: error.message });

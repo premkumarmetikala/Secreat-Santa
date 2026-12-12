@@ -76,6 +76,12 @@ export async function exchange(a, id, cloud, db) {
       : db.prepare("SELECT * FROM games WHERE code=?").get(code);
     check(row, "Game not found");
     g = cloud ? row.body : JSON.parse(row.body);
+    check(!g.deleted, "This exchange was deleted.");
+    if (g.owner)
+      check(
+        ["read", "wish", "progress", "message"].includes(op),
+        "Use your private invitation. The draw cannot be repeated.",
+      );
   }
   const p = g.players;
   let i = p.findIndex((m) => m.id === id);
@@ -152,7 +158,8 @@ export async function exchange(a, id, cloud, db) {
     date: g.date,
     budget: g.budget,
     players: p.map((x) => x.name),
-    pending: i === 0 ? g.pending : [],
+    pending: i === 0 && !g.owner ? g.pending : [],
+    managed: !!g.owner,
     i,
     wish: me.wish,
     step: me.step || 0,

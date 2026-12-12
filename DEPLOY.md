@@ -19,8 +19,15 @@
 
 4. Click Deploy. Use the production domain for all players. If you change the variables, redeploy. Keep keys out of VITE_ variables. Use a separate database for preview deployments if needed.
 
-## Check before inviting friends
-- Visit /api/config on your production domain. Expect mode supabase, the URL and the publishable key. A configuration error means that you need to check the names, environment scope and values and redeploy.
-- Scroll to the open gift. Choose Host an exchange. Create a test game and share its link with two other devices or independent browser profiles. Verify that all three appear, then draw and check one private reveal per player. Use the same browser and domain to return. Clearing site data loses access.
-- If only the offline options appear, check the deployed branch, build command and root directory. If the app says anonymous sign-in is unavailable, check Authentication settings and limits. If a database operation fails, check the SQL migration, table permissions and Vercel function logs.
-- Only share links with intended guests. Before a broad public launch, configure abuse protection and rate limits for anonymous sign-ins and game requests. The app does not include a CAPTCHA widget. Keep the app small and invitation-based until you add one if required.
+## Private invitations
+
+Enable email/password and anonymous sign-ins. Set Supabase Auth Site URL to your production URL and allow the same URL ending in /?admin=1 for email confirmations. Existing installations can keep the same table. For physical row removal, run `grant delete on public.exchanges to service_role;` if needed. With update-only permissions the delete fallback clears the game body and retains a key and revision.
+
+Set these server-only Vercel production variables and redeploy to enable invitation email.
+
+- RESEND_API_KEY — a Resend sending key.
+- INVITE_FROM — sender address on your verified domain.
+- INVITE_ADMINS — comma-separated approved organizer email addresses.
+- INVITE_ORIGIN — production HTTPS origin. Defaults to the Vercel project production URL.
+
+Create a test exchange with three controlled inboxes. Check the provider's delivery logs and inboxes after sending. Email accepted means the provider accepted the request. Private links work independently. Anyone with an unused link can claim it, so share each privately and rotate exposed codes before use.
