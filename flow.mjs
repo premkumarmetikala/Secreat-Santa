@@ -34,6 +34,11 @@ try {
   await fill("amount", "200");
   for (let i = 1; i <= 3; i++)
     await p.getByLabel("Player " + i + " name").fill("Player " + i);
+  await tap("Add player");
+  await p.getByLabel("Player 4 name").waitFor();
+  await tap("Remove player 4");
+  p.once("dialog", (d) => d.dismiss());
+  await tap("Close");
   await tap("Save exchange");
   await tap("Exchanges");
   await tap("Sign out");
@@ -45,7 +50,13 @@ try {
     .click();
   await p.getByRole("button", { name: /Snow/ }).click();
   await tap("Draw names");
+  await tap("Cancel");
+  await tap("Draw names");
   await tap("Lock and draw");
+  p.once("dialog", (d) => d.accept());
+  await p.getByRole("button", { name: "Replace link" }).first().click();
+  await p.getByText("New invitation created.").waitFor();
+  await tap("Refresh status");
   const code = (await p.locator(".code").first().innerText()).replaceAll(
     " ",
     "",
@@ -54,12 +65,28 @@ try {
   const guest = await page(link);
   await click(guest, "Open my gift");
   await guest.waitForSelector(".track");
+  await guest.getByRole("button", { name: "Purchased" }).click();
+  await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();
+  await guest.reload();
+  await guest.evaluate(() =>
+    scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await click(guest, "My match");
+  await click(guest, "Snow");
+  await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();
   const second = await page(link);
   await click(second, "Open my gift");
   await second
     .getByText(/already|used/i)
     .first()
     .waitFor();
+  await tap("Refresh status");
+  await p.getByText("1 of 3 opened").waitFor();
+  await tap("Delete exchange");
+  await p.locator("[name=confirm]").fill("Snow");
+  await tap("Delete permanently");
+  await p.getByText("No exchanges yet.").waitFor();
+  await guest.locator(".home").waitFor({ timeout: 8500 });
   console.log("Passed admin and private draw");
 } finally {
   await browser.close();

@@ -22,8 +22,14 @@ function syncTitles(i: number) {
   const story = document.querySelector<HTMLElement>(".journey");
   if (story) {
     const done = i >= 105 || (story.dataset.finished === "true" && i >= 99);
-    if (story.dataset.finished !== String(done))
+    if (story.dataset.finished !== String(done)) {
+      const fromPrompt = story.querySelector(".scrollPrompt:focus-visible");
       story.dataset.finished = String(done);
+      if (done && fromPrompt)
+        story
+          .querySelector<HTMLElement>(".claim input")
+          ?.focus({ preventScroll: true });
+    }
   }
 
   document.querySelectorAll<HTMLElement>(".storyTitle").forEach((el, k) => {
@@ -138,7 +144,7 @@ export function Film({ screen, opening }) {
       if (screen === "home") {
         pos = motionOff
           ? [0, 60, 110][Math.round(target * 2)] / 110
-          : touch.matches
+          : touch.matches || document.activeElement?.matches(".claim input")
             ? target
             : pos + (target - pos) * 0.22;
         i = Math.round(pos * 110);
@@ -269,6 +275,23 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
         <br />
         <em>Keep it secret.</em>
       </h2>
+      {!offline && (
+        <button
+          className="skipStory"
+          onClick={() => {
+            scrollTo({
+              top: document.documentElement.scrollHeight,
+              behavior: "instant",
+            });
+            syncTitles(110);
+            document
+              .querySelector<HTMLElement>(".claim input")
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          Skip to gift and team options
+        </button>
+      )}
       <button className="scrollPrompt" onClick={advance}>
         Scroll
         <ChevronDown aria-hidden="true" />
@@ -323,8 +346,10 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
                 Already organizing?{" "}
                 <button onClick={() => M("Sign in")}>Sign in</button>
               </span>
-              {last && (
-                <button onClick={() => M("Saved match")}>My match</button>
+              {!!last && (
+                <button onClick={() => M("Saved match")}>
+                  {last > 1 ? "Saved matches" : "My match"}
+                </button>
               )}
             </div>
           </>

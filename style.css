@@ -2448,3 +2448,204 @@ html:has(.experience.home) {
     padding-top: 6px;
   }
 }
+
+:root {
+  --touch: 44px;
+  --tint: #ffdfa7;
+  --hairline: #fff2;
+  --muted: #d9cdc2;
+}
+.skipStory {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  transform: translateY(-200%);
+  z-index: 9;
+  background: #241a16;
+  color: white;
+  padding: 12px 16px;
+  border-radius: 14px;
+  pointer-events: auto;
+}
+.skipStory:focus-visible {
+  transform: none;
+  top: 96px;
+}
+body :is(button, a, input, textarea, select):focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #201510;
+}
+.teamSheet h2:focus,
+.page:focus {
+  outline: none;
+}
+.organizer button,
+.tools button,
+.back,
+.teamSheet .close {
+  min-height: var(--touch);
+}
+.organizer .teamBack {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 14px;
+  margin: -5px 0 -6px;
+  gap: 3px;
+}
+.organizer .teamBack:hover {
+  color: white;
+}
+.organizer:not(.account) :is(small, .summaryLine) {
+  color: var(--muted);
+  font: 500 14px/1.45 N;
+  overflow-wrap: anywhere;
+}
+.organizer .row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.organizer .row button:has(svg:only-child) {
+  min-width: 44px;
+}
+.organizer .playerInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 44px;
+  gap: 8px;
+}
+.organizer .playerInputs input {
+  margin: 0;
+  height: 46px;
+  font-size: 16px;
+}
+.organizer .playerInputs button {
+  width: 44px;
+  color: var(--muted);
+}
+.organizer .playerInputs button:hover {
+  color: #ffb7ac;
+  background: #ff9f9612;
+  border-radius: 12px;
+}
+.organizer .btn.saveDraft {
+  background: transparent;
+  color: var(--tint);
+  border: 1px solid #ffe2b244;
+  box-shadow: none;
+}
+.organizer .btn.saveDraft:disabled {
+  opacity: 0.72;
+  color: var(--muted);
+}
+.organizer .btn.erase {
+  background: #a82d3c;
+  color: white;
+  box-shadow: none;
+}
+.organizer .entry .row {
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.organizer .entry .row b {
+  flex: 1 1 96px;
+}
+.organizer .entry .code {
+  max-width: 100%;
+  white-space: normal;
+  word-spacing: 0.05em;
+  line-height: 1.6;
+}
+.organizer .entry .row button {
+  font-size: 14px;
+}
+.organizer .entry small {
+  display: block;
+}
+.organizer .entry .row button:first-child {
+  color: var(--tint);
+}
+.organizer .entry :is(small, b) {
+  overflow-wrap: anywhere;
+}
+.organizer .dangerLink {
+  margin-top: 6px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 10px;
+}
+.organizer .fields {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 12px;
+}
+.organizer .fields label {
+  min-width: 0;
+  width: 100%;
+  display: block;
+}
+.organizer .money {
+  display: flex;
+  align-items: center;
+}
+.organizer .fields .money input {
+  width: 100%;
+  min-width: 0;
+}
+.organizer .fields select {
+  flex: 0 0 52px;
+}
+.card :is(h2, .paper, .avatar),
+.sheet .paper,
+.sheet .btn {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.card .paper p,
+.sheet .paper {
+  white-space: pre-wrap;
+}
+.mission .track button {
+  min-height: 54px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.mission .tools {
+  margin-top: 6px;
+}
+@media (max-width: 440px) {
+  .organizer .playerInputs {
+    grid-template-columns: 1fr 44px;
+    gap: 6px;
+    padding: 10px 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .organizer .playerInputs input[type="email"] {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .organizer .playerInputs button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .organizer .playerInputs + .playerInputs {
+    margin-top: -14px;
+  }
+  .organizer .fields {
+    grid-template-columns: 1fr;
+  }
+  .organizer .fields input[type="date"] {
+    appearance: none;
+    min-height: 48px;
+  }
+}
+@media (max-width: 360px) {
+  .mission .track button {
+    font-size: 12px;
+  }
+  .organizer .entry {
+    padding: 10px;
+  }
+  .organizer .entry .code {
+    font-size: 13px;
+  }
+}

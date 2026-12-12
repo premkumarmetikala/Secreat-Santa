@@ -218,12 +218,30 @@ function FrostedCard({ children }) {
 function FestiveModal({ title, close, children }) {
   const organizer = title === "Create for your team" || title === "Sign in";
   const controls = useDragControls();
+  const trigger = useRef(document.activeElement as HTMLElement);
+  const closeSheet = () => {
+    if (
+      document.querySelector(".organizer[data-dirty=true]") &&
+      !window.confirm("Discard your unsaved exchange changes?")
+    )
+      return;
+    close();
+  };
   const reduced = useReducedMotion();
   return (
-    <Dialog.Root open onOpenChange={(v) => !v && close()}>
+    <Dialog.Root open onOpenChange={(v) => !v && closeSheet()}>
       <Dialog.Portal>
         <Dialog.Overlay className="shade" />
-        <Dialog.Content asChild aria-describedby={undefined}>
+        <Dialog.Content
+          asChild
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (trigger.current?.isConnected) {
+              event.preventDefault();
+              trigger.current.focus({ preventScroll: true });
+            }
+          }}
+        >
           <motion.div
             className={"sheet" + (organizer ? " teamSheet" : "")}
             initial={organizer ? { opacity: 0, y: reduced ? 0 : 25 } : false}
@@ -240,7 +258,7 @@ function FestiveModal({ title, close, children }) {
                 info.offset.y > 100 ||
                 (info.offset.y > 24 && info.velocity.y > 550)
               )
-                close();
+                closeSheet();
             }}
           >
             {organizer ? (
@@ -265,13 +283,13 @@ function FestiveModal({ title, close, children }) {
 function ParticipantAvatar({ name, i, you, managed }) {
   return (
     <div className="avatar">
-      <div style={{ animationDelay: -i * 0.4 + "s" }}>
+      <div aria-hidden="true" style={{ animationDelay: -i * 0.4 + "s" }}>
         {name.slice(0, 1).toUpperCase()}
-        <b>✓</b>
+        {(!managed || you) && <b>✓</b>}
       </div>
       {name}
-      {you ? " (you)" : ""}
-      <small>{managed ? "Player" : !i ? "Host · Ready" : "Ready"}</small>
+      {you && name !== "You" ? " (you)" : ""}
+      {!managed && <small>{!i ? "Host · Ready" : "Ready"}</small>}
     </div>
   );
 }
@@ -294,14 +312,18 @@ function CountdownTimer({ date, now }) {
 }
 function GiftProgressTracker({ step, save }) {
   return (
-    <div className="track">
+    <div className="track" role="group" aria-label="Gift progress">
       {["Purchased", "Wrapped", "Ready"].map((s, i) => (
         <button
           key={s}
+          aria-label={s}
           aria-pressed={i < step}
           onClick={() => save(step === i + 1 ? i : i + 1)}
         >
-          <motion.b animate={{ scale: i < step ? [0.8, 1.2, 1] : 1 }}>
+          <motion.b
+            aria-hidden
+            animate={{ scale: i < step ? [0.8, 1.2, 1] : 1 }}
+          >
             {i < step ? <Check size={17} /> : i + 1}
           </motion.b>
           {s}
@@ -423,16 +445,28 @@ function ChristmasLoader() {
     </div>
   );
 }
-function SecretRevealCard({ g, hide, act, modal, finale }) {
+function PlayerTools({ modal, g }) {
+  return (
+    <div className="row tools">
+      <button onClick={() => modal("My wishlist")}>
+        <Heart /> My wishlist
+      </button>
+      <button onClick={() => modal("Inbox")}>
+        <Mail /> Inbox ({g.messages.length})
+      </button>
+    </div>
+  );
+}
+function SecretRevealCard({ g, act, modal, finale }) {
   return (
     <FrostedCard>
       <small className="eyebrow">
-        <Lock size={14} /> Private mission
+        <Lock size={14} /> {g.title}
       </small>
-      <p>You're gifting to...</p>
+      <p>You’re gifting to</p>
       <h2>{g.recipient.name}</h2>
       <div className="paper">
-        <strong>Wishlist</strong>
+        <strong>Gift ideas</strong>
         <p>{g.recipient.wish || "No wishes yet. A surprise works too!"}</p>
       </div>
       <Details g={g} />
@@ -441,12 +475,10 @@ function SecretRevealCard({ g, hide, act, modal, finale }) {
         save={(v) => act("progress", { value: v })}
       />
       <ChristmasButton onClick={() => modal("Send a secret note")}>
-        <Mail /> Anonymous message
+        <Mail /> Send a secret note
       </ChristmasButton>
+      <PlayerTools modal={modal} g={g} />
       {finale}
-      <ChristmasButton kind="plain" onClick={hide}>
-        <EyeOff /> Hide recipient
-      </ChristmasButton>
     </FrostedCard>
   );
 }
@@ -498,10 +530,32 @@ function App() {
     timer = useRef<any>(null),
     reduced = useReducedMotion(),
     demo = g?.code === "DEMO";
+  const toastScreen = useRef(screen);
   function notify(s) {
+    toastScreen.current = screen;
     T(s);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => T(""), 3800);
+  }
+  function saveTitle(code: string, title: string) {
+    const games = { ...recent, [code]: title };
+    if (personal && personal !== code && !recent[personal])
+      games[personal] = "Previous exchange";
+    localStorage.games = JSON.stringify(games);
+    R(games);
+  }
+  const saved = [
+    ...new Set([personal, ...Object.keys(recent).reverse()]),
+  ].filter((code) => /^[A-F0-9]{16}$/.test(code));
+  function removeDeleted(code: string) {
+    const remaining = { ...recent };
+    delete remaining[code];
+    localStorage.games = JSON.stringify(remaining);
+    R(remaining);
+    if (personal === code) {
+      localStorage.removeItem("santaLast");
+      remember("");
+    }
   }
   function home() {
     P(-1);
@@ -514,19 +568,32 @@ function App() {
     history.replaceState(null, "", location.pathname);
   }
   useEffect(() => {
-    let t = setInterval(() => N(Date.now()), 1000);
+    if (!g) return;
+    N(Date.now());
+    let t = setInterval(() => N(Date.now()), screen === "lobby" ? 1000 : 30000);
     return () => clearInterval(t);
-  }, []);
+  }, [screen, g?.code]);
   useEffect(() => {
     if (!g || demo) return;
+    let pending = false;
     const t = setInterval(async () => {
-      if (busy || document.hidden) return;
+      if (busy || pending || document.hidden) return;
+      pending = true;
       let n = seq.current;
       try {
         let r = await api({ op: "read", code: g.code });
         if (n === seq.current) set(r);
-      } catch {
+      } catch (e) {
+        if (n !== seq.current) return;
+        if (/deleted|Game not found|browser you joined/.test(e.message)) {
+          removeDeleted(g.code);
+          home();
+          notify(e.message);
+          return;
+        }
         notify("Connection lost. Retrying…");
+      } finally {
+        pending = false;
       }
     }, 5000);
     return () => clearInterval(t);
@@ -540,6 +607,13 @@ function App() {
   }, []);
   async function claim(ticket: string) {
     if (busy) return;
+    if (!/^[a-f0-9]{20}$/i.test(ticket.replace(/[\s-]/g, ""))) {
+      notify("Enter the 20 characters from your invitation.");
+      document
+        .querySelector<HTMLInputElement>(".claim input")
+        ?.focus({ preventScroll: true });
+      return;
+    }
     const n = ++seq.current;
     B(true);
     try {
@@ -552,18 +626,20 @@ function App() {
         body: JSON.stringify({ op: "redeem", ticket }),
       });
       if (seq.current !== n) return;
+
       localStorage.santaLast = result.code;
       remember(result.code);
       history.replaceState(null, "", location.pathname);
       const next = await api({ op: "read", code: result.code });
       if (seq.current !== n) return;
+      saveTitle(next.code, next.title);
       set(next);
       M("");
       go("draw");
     } catch (e) {
-      notify(e.message);
+      if (n === seq.current) notify(e.message);
     } finally {
-      B(false);
+      if (n === seq.current) B(false);
     }
   }
   useEffect(() => {
@@ -638,9 +714,7 @@ function App() {
       set(r);
       M("");
       if (["create", "join", "read"].includes(op)) {
-        let games = { ...recent, [r.code]: r.title };
-        localStorage.games = JSON.stringify(games);
-        R(games);
+        saveTitle(r.code, r.title);
         go("lobby");
         I([]);
         if (op === "read" && r.managed) go("mission");
@@ -657,6 +731,14 @@ function App() {
       if (op === "wish") notify("Wishlist saved");
       if (op === "progress" && r.step === 3) celebrate(sound);
     } catch (e) {
+      if (n !== seq.current) return;
+      if (
+        /deleted|Game not found|browser you joined/.test(e.message) &&
+        op === "read"
+      ) {
+        removeDeleted(data.code);
+        M("");
+      }
       notify(e.message);
     } finally {
       if (n === seq.current) B(false);
@@ -692,6 +774,7 @@ function App() {
     else act(wish ? "wish" : "message", data);
   }
   React.useLayoutEffect(() => {
+    if (toastScreen.current !== screen && screen !== "home") T("");
     scrollTo(0, 0);
     P(-1);
   }, [screen]);
@@ -726,14 +809,31 @@ function App() {
           <motion.div
             key={screen}
             className="page"
+            tabIndex={-1}
+            onAnimationComplete={() => {
+              if (
+                screen !== "home" &&
+                !document.querySelector("[role=dialog]") &&
+                document.activeElement === document.body
+              )
+                document
+                  .querySelector<HTMLElement>(".page")
+                  ?.focus({ preventScroll: true });
+            }}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24 }}
+            exit={{
+              opacity: 0,
+              y: -8,
+              transition: {
+                duration: screen === "mission" || reduced ? 0 : 0.12,
+              },
+            }}
+            transition={{ duration: reduced ? 0 : 0.18 }}
           >
             {screen === "home" ? (
               <Journey
-                {...{ offline, M, startDemo, claim, busy, last: personal }}
+                {...{ offline, M, startDemo, claim, busy, last: saved.length }}
               />
             ) : (
               <>
@@ -748,9 +848,18 @@ function App() {
                     }
                   }}
                 >
-                  <ArrowLeft size={16} />
-                  {screen === "lobby" ? "Home" : "Exchange"}
-                  {demo ? " · Demo" : ""}
+                  {screen === "mission" ? (
+                    <>
+                      <EyeOff size={16} />
+                      Hide recipient
+                    </>
+                  ) : (
+                    <>
+                      <ArrowLeft size={16} />
+                      {screen === "lobby" ? "Home" : "Exchange"}
+                      {demo ? " · Demo" : ""}
+                    </>
+                  )}
                 </button>
                 {screen === "lobby" && (
                   <FrostedCard>
@@ -798,14 +907,7 @@ function App() {
                       One gift each. Stay within budget and keep your identity
                       secret until exchange day.
                     </p>
-                    <div className="row tools">
-                      <button onClick={() => M("My wishlist")}>
-                        <Heart /> My wishlist
-                      </button>
-                      <button onClick={() => M("Inbox")}>
-                        <Mail /> Inbox ({g.messages.length})
-                      </button>
-                    </div>
+                    <PlayerTools modal={M} g={g} />
                     {g.recipient ? (
                       <ChristmasButton onClick={() => go("mission")}>
                         <Eye /> View saved match
@@ -832,7 +934,7 @@ function App() {
                     g={g}
                     act={act}
                     modal={M}
-                    hide={() => go("lobby")}
+
                     finale={finale}
                   />
                 )}
@@ -891,12 +993,17 @@ function App() {
             />
           ) : modal === "Saved match" ? (
             <>
-              <p>
-                Your draw is final. View the same name again on this device.
-              </p>
-              <ChristmasButton onClick={() => act("read", { code: personal })}>
-                View saved match
-              </ChristmasButton>
+              <p>Your match stays the same. Open it somewhere private.</p>
+              {saved.map((code) => (
+                <ChristmasButton
+                  key={code}
+                  disabled={busy}
+                  onClick={() => act("read", { code })}
+                >
+                  <Eye />
+                  {recent[code] || "View saved match"}
+                </ChristmasButton>
+              ))}
             </>
           ) : modal === "Play with friends" ? (
             <Friends
@@ -1086,6 +1193,7 @@ function App() {
                 </>
               ) : (
                 <textarea
+                  aria-label={wish ? "My wishlist" : "Anonymous note"}
                   name="value"
                   required
                   maxLength={wish ? 400 : 300}

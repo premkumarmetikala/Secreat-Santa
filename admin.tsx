@@ -28,6 +28,8 @@ export function Admin({ request, day, future, initial }) {
     const timer = setTimeout(() => count(seconds - 1), 1000);
     return () => clearTimeout(timer);
   }, [seconds]);
+  const [dirty, mark] = state(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [google, enableGoogle] = state(false);
   const [mode, set] = state("loading"),
     [busy, wait] = state(false),
@@ -42,6 +44,21 @@ export function Admin({ request, day, future, initial }) {
     [email, identify] = state("");
   const key = useRef(""),
     local = useRef(false);
+  React.useLayoutEffect(() => {
+    const title = heading.current;
+    if (!title) return;
+    title.closest(".sheet")?.scrollTo(0, 0);
+    if (mode !== "loading") title.focus({ preventScroll: true });
+  }, [mode, confirm]);
+  useEffect(() => {
+    if (!dirty) return;
+    const leave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", leave);
+    return () => window.removeEventListener("beforeunload", leave);
+  }, [dirty]);
   async function task(fn) {
     if (busy) return;
     wait(true);
@@ -79,6 +96,7 @@ export function Admin({ request, day, future, initial }) {
   }
   async function refresh(landing = false) {
     const r = await post({ op: "list" });
+    mark(false);
     list(r.games);
     view(null);
     ask("");
@@ -239,6 +257,7 @@ export function Admin({ request, day, future, initial }) {
     warn("");
   }
   function load(g) {
+    mark(false);
     view(g);
     edit(g.players);
     ask("");
@@ -284,6 +303,8 @@ export function Admin({ request, day, future, initial }) {
     });
   }
   function copy(value) {
+    fail("");
+    tell("");
     navigator.clipboard
       ?.writeText(value)
       .then(() => tell("Copied"))
@@ -299,13 +320,27 @@ export function Admin({ request, day, future, initial }) {
         <b>Players · {players.length}</b>
         <button
           type="button"
-          onClick={() => edit([...players, { name: "", email: "" }])}
+          disabled={busy || players.length >= 100}
+          onClick={() => {
+            mark(true);
+            edit([...players, { name: "", email: "" }]);
+            requestAnimationFrame(() =>
+              document
+                .querySelector<HTMLInputElement>(
+                  '[aria-label="Player ' + (players.length + 1) + ' name"]',
+                )
+                ?.focus(),
+            );
+          }}
         >
           <Plus size={16} /> Add player
         </button>
       </div>
+      <small>
+        Include yourself to play. You need at least three names to draw.
+      </small>
       {players.map((x, i) => (
-        <div key={i} className="row">
+        <div key={i} className="row playerInputs">
           {["name", "email"].map((k) => (
             <input
               aria-label={"Player " + (i + 1) + " " + k}
@@ -327,16 +362,16 @@ export function Admin({ request, day, future, initial }) {
           <button
             type="button"
             aria-label={"Remove player " + (i + 1)}
-            onClick={() => edit(players.filter((_, j) => i !== j))}
+            disabled={busy}
+            onClick={() => {
+              mark(true);
+              edit(players.filter((_, j) => i !== j));
+            }}
           >
             <Trash2 size={16} />
           </button>
         </div>
       ))}
-      <small>
-        Include yourself if you’re playing. Three or more players are needed to
-        draw.
-      </small>
     </>
   );
   const remaining =
@@ -350,13 +385,17 @@ export function Admin({ request, day, future, initial }) {
     "sent",
   ].includes(mode);
   return (
-    <section className={"organizer" + (account ? " account" : "")}>
+    <section
+      data-dirty={dirty}
+      data-mode={mode}
+      className={"organizer" + (account ? " account" : "")}
+    >
       {account && (
         <div className="accountMark" aria-hidden>
           <Snowflake size={24} />
         </div>
       )}
-      <Title>
+      <Title ref={heading} tabIndex={-1}>
         {
           {
             loading: "Your team",
@@ -653,11 +692,21 @@ export function Admin({ request, day, future, initial }) {
         </>
       ) : (
         <>
-          <button disabled={busy} onClick={() => task(() => refresh())}>
+          <button
+            disabled={busy}
+            className="teamBack"
+            onClick={() => {
+              if (
+                !dirty ||
+                window.confirm("Discard your unsaved exchange changes?")
+              )
+                task(() => refresh());
+            }}
+          >
             <ChevronLeft size={16} /> Exchanges
           </button>
           {mode === "new" ? (
-            <form onSubmit={create}>
+            <form onChange={() => mark(true)} onSubmit={create}>
               <label>
                 Exchange name
                 <input
@@ -678,7 +727,7 @@ export function Admin({ request, day, future, initial }) {
               </label>
               <div className="fields">
                 <label>
-                  Budget
+                  Gift budget
                   <div className="money">
                     <select aria-label="Currency" name="currency">
                       {["₹", "$", "€", "£"].map((c) => (
@@ -686,6 +735,8 @@ export function Admin({ request, day, future, initial }) {
                       ))}
                     </select>
                     <input
+                      aria-label="Gift budget"
+                      placeholder="Amount"
                       name="amount"
                       type="number"
                       required
@@ -712,8 +763,13 @@ export function Admin({ request, day, future, initial }) {
             </form>
           ) : (
             <>
-              <small>
-                {game.budget} · {game.date}
+              <small className="summaryLine">
+                {game.budget} ·{" "}
+                {new Date(game.date + "T00:00").toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
               </small>
               {confirm === "delete" ? (
                 <form
@@ -731,7 +787,7 @@ export function Admin({ request, day, future, initial }) {
                     matches.
                     <input name="confirm" required />
                   </label>
-                  <button className="btn" disabled={busy}>
+                  <button className="btn erase" disabled={busy}>
                     Delete permanently
                   </button>
                   <button type="button" onClick={() => ask("")}>
@@ -755,6 +811,7 @@ export function Admin({ request, day, future, initial }) {
                 </>
               ) : !game.locked ? (
                 <form
+                  onChange={() => mark(true)}
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (
@@ -772,13 +829,17 @@ export function Admin({ request, day, future, initial }) {
                   }}
                 >
                   {roster}
-                  <button className="btn" disabled={busy}>
+                  <button className="btn saveDraft" disabled={busy || !dirty}>
                     Save players
                   </button>
                   <button
                     value="lock"
                     className="btn"
-                    disabled={busy || players.length < 3}
+                    disabled={
+                      busy ||
+                      players.length < 3 ||
+                      players.some((p) => !p.name.trim())
+                    }
                   >
                     <Lock />
                     Draw names
@@ -831,7 +892,12 @@ export function Admin({ request, day, future, initial }) {
                     )
                   )}
                   {game.players.map((p, i) => (
-                    <div className="entry" key={p.name}>
+                    <div
+                      className="entry"
+                      role="group"
+                      aria-label={p.name}
+                      key={p.name}
+                    >
                       <div className="row">
                         <b>{p.name}</b>
                         <small>
@@ -849,13 +915,17 @@ export function Admin({ request, day, future, initial }) {
                         <>
                           <button
                             className="code"
+                            aria-label={"Copy code for " + p.name}
                             onClick={() => copy(p.ticket)}
                           >
                             <Copy size={14} />
                             {p.ticket.match(/.{4}/g).join(" ")}
                           </button>
                           <div className="row">
-                            <button onClick={() => copy(link(p))}>
+                            <button
+                              aria-label={"Copy link for " + p.name}
+                              onClick={() => copy(link(p))}
+                            >
                               <Link2 size={15} />
                               Copy link
                             </button>
@@ -889,7 +959,7 @@ export function Admin({ request, day, future, initial }) {
                                   );
                               }}
                             >
-                              Replace
+                              Replace link
                             </button>
                           </div>
                         </>

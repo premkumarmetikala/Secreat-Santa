@@ -1,0 +1,80 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch({ executablePath: process.env.TEST_CHROME });
+try {
+  for (const [width, height] of [
+    [320, 665],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    const p = await b.newPage({
+      viewport: { width, height },
+      reducedMotion: "reduce",
+    });
+    p.setDefaultTimeout(5000);
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    const tap = (name) => p.getByRole("button", { name, exact: true }).click();
+    const check = async (stage) => {
+      await p.waitForTimeout(530);
+      assert(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        stage,
+      );
+      if (width === 320) await p.screenshot({ path: "/tmp/" + stage + ".png" });
+    };
+    await p.goto("http://127.0.0.1:3222");
+    await tap("Mute");
+    await tap("Enable sound");
+    await p.getByText("Skip to gift and team options").focus();
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(450);
+    assert(
+      await p
+        .locator("input[name=secret]")
+        .evaluate((i) => i === document.activeElement),
+    );
+    await tap("Sign in");
+    await p.locator("[name=email]").waitFor();
+    await p.keyboard.press("Escape");
+    await tap("How to play");
+    await tap("Try a sample game");
+    await p.getByText("My wishlist").waitFor();
+    await check("sample");
+    await tap("Draw names");
+    await p.getByText("Unwrap your gift").waitFor();
+    await check("draw");
+    await tap("Unwrap your gift");
+    await p.waitForSelector(".track");
+    await check("reveal");
+    for (const step of ["Purchased", "Wrapped", "Ready"]) {
+      await tap(step);
+      await p
+        .locator('.track [aria-label="' + step + '"][aria-pressed=true]')
+        .waitFor();
+    }
+    await tap("Send a secret note");
+    await p.fill("textarea", "Happy Christmas!");
+    await tap("Send anonymously");
+    await tap("Inbox (2)");
+    await tap("Close");
+    await tap("My wishlist");
+    await p.fill("textarea", "A new book");
+    await tap("Save wishlist");
+    await tap("Hide recipient");
+    await tap("View saved match");
+    await tap("See the finale");
+    await tap("Open the present");
+    await p.getByText("Return home").waitFor();
+    await check("finale");
+    await tap("Return home");
+    await p.getByText("Scroll", { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log(width, "passed");
+    await p.close();
+  }
+} finally {
+  await b.close();
+}
