@@ -1,4 +1,7 @@
 import React, { useState as state, useEffect, useRef } from "react";
+import { Title } from "@radix-ui/react-dialog";
+import { motion } from "framer-motion";
+import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import {
   Plus,
@@ -13,7 +16,18 @@ import {
   Check,
 } from "lucide-react";
 let adminClient;
-export function Admin({ request, day, future }) {
+export function Admin({ request, day, future, initial }) {
+  const [address, addressTo] = state(""),
+    [fullName, nameTo] = state(""),
+    [visible, reveal] = state(false),
+    [kind, sentFor] = state(""),
+    [seconds, count] = state(0),
+    [invalid, warn] = state("");
+  useEffect(() => {
+    if (seconds <= 0) return;
+    const timer = setTimeout(() => count(seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
   const [google, enableGoogle] = state(false);
   const [mode, set] = state("loading"),
     [busy, wait] = state(false),
@@ -54,12 +68,22 @@ export function Admin({ request, day, future }) {
       body: JSON.stringify(a),
     });
   }
-  async function refresh() {
+  function newExchange() {
+    key.current = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    edit(Array.from({ length: 3 }, () => ({ name: "", email: "" })));
+    set("new");
+    fail("");
+    tell("");
+  }
+  async function refresh(landing = false) {
     const r = await post({ op: "list" });
     list(r.games);
     view(null);
     ask("");
-    set("games");
+    if (landing && !r.games.length) newExchange();
+    else set("games");
   }
   useEffect(() => {
     let live = true;
@@ -96,11 +120,11 @@ export function Admin({ request, day, future }) {
         history.replaceState(null, "", location.pathname);
       if (callback.has("error_description")) {
         fail("That link expired or was already used. Request a fresh one.");
-        set("link");
+        set("signin");
         return;
       }
       if (!session) {
-        set(local.current ? "signin" : "link");
+        set(initial);
         return;
       }
       org(
@@ -111,7 +135,7 @@ export function Admin({ request, day, future }) {
         set("reset");
         return;
       }
-      await refresh();
+      await refresh(true);
     })().catch((e) => {
       fail(e.message);
       set("signin");
@@ -120,70 +144,99 @@ export function Admin({ request, day, future }) {
       live = false;
     };
   }, []);
+  async function sendAgain(which: string) {
+    const email = address.trim();
+    const redirect = location.origin + "/";
+    const { error } =
+      which === "forgot"
+        ? await adminClient.auth.resetPasswordForEmail(email, {
+            redirectTo: redirect,
+          })
+        : which === "signup"
+          ? await adminClient.auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: redirect },
+            })
+          : await adminClient.auth.signInWithOtp({
+              email,
+              options: { shouldCreateUser: false, emailRedirectTo: redirect },
+            });
+    if (error) throw error;
+    sentFor(which);
+    count(60);
+    set("sent");
+  }
   async function login(e) {
     e.preventDefault();
-    const a: any = Object.fromEntries(new FormData(e.currentTarget));
+    const form = e.currentTarget;
+    const password = String(new FormData(form).get("password") || "");
+    const email = address.trim();
+    const signup = mode === "signup";
+    if (signup && !fullName.trim()) return warn("Enter your full name.");
+    if (mode !== "reset" && (!email || !form.elements.email.validity.valid))
+      return warn("Enter a valid email address.");
+    if ((signup || mode === "reset") && password.length < 8)
+      return warn("Use at least 8 characters for your password.");
+    if (mode === "signin" && !password) return warn("Enter your password.");
+    warn("");
     await task(async () => {
       if (local.current) {
         const r = await post({
-          ...a,
-          op: mode === "signup" ? "register" : "login",
+          email,
+          password,
+          company: fullName.trim(),
+          op: signup ? "register" : "login",
         });
         localStorage.adminToken = r.token;
         localStorage.adminCompany = r.company;
         org(r.company);
+      } else if (mode === "forgot" || mode === "link") {
+        return sendAgain(mode);
+      } else if (mode === "reset") {
+        const { error } = await adminClient.auth.updateUser({ password });
+        if (error) throw error;
+        await refresh(true);
+        tell("Password updated.");
+        return;
       } else {
-        if (mode === "link" || mode === "forgot") {
-          const { error } =
-            mode === "forgot"
-              ? await adminClient.auth.resetPasswordForEmail(a.email, {
-                  redirectTo: location.origin + "/",
-                })
-              : await adminClient.auth.signInWithOtp({
-                  email: a.email,
-                  options: {
-                    shouldCreateUser: true,
-                    emailRedirectTo: location.origin + "/",
-                  },
-                });
-          if (error) throw error;
-          tell(
-            mode === "forgot"
-              ? "Check your inbox for a password reset link."
-              : "Open the link in your email to continue. Your account will be ready when you confirm.",
-          );
+        const { data, error } = signup
+          ? await adminClient.auth.signUp({
+              email,
+              password,
+              options: {
+                data: { full_name: fullName.trim() },
+                emailRedirectTo: location.origin + "/",
+              },
+            })
+          : await adminClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          if (error.code === "email_not_confirmed") {
+            sentFor("signup");
+            count(0);
+            set("sent");
+            return;
+          }
+          throw error;
+        }
+        if (!data.session) {
+          sentFor("signup");
+          count(60);
           set("sent");
           return;
         }
-        if (mode === "reset") {
-          const { error } = await adminClient.auth.updateUser({
-            password: a.password,
-          });
-          if (error) throw error;
-          tell("Password updated.");
-          await refresh();
-          return;
-        }
-        const { data, error } = await adminClient.auth.signInWithPassword({
-          email: a.email,
-          password: a.password,
-        });
-        if (error) throw error;
-        if (!data.session) {
-          set("signin");
-          tell("Check your inbox to confirm your account, then sign in here.");
-          return;
-        }
-        org(data.user.user_metadata.company || "");
+        org(data.user.user_metadata?.company || "");
       }
-      identify(a.email);
-      await refresh();
+      identify(email);
+      await refresh(true);
     });
   }
   function switchMode(next: string) {
     set(next);
+    reveal(false);
     fail("");
     tell("");
+    warn("");
   }
   function load(g) {
     view(g);
@@ -290,13 +343,72 @@ export function Admin({ request, day, future }) {
     game?.players.filter((p) => !p.claimed && p.email && !p.sent) || [];
   return (
     <section className="organizer">
+      <Title>
+        {
+          {
+            loading: "Your team",
+            signin: "Welcome back.",
+            signup: "Bring your team together.",
+            forgot: "Forgot your password?",
+            reset: "Set a new password",
+            link: "Sign in by email",
+            sent: "Check your inbox",
+            games: "Your exchanges",
+            new: "Create an exchange",
+            manage: game?.title,
+          }[mode]
+        }
+      </Title>
       {mode === "loading" ? (
-        <p>Opening your workspace…</p>
+        <p role="status">Checking your session…</p>
       ) : mode === "sent" ? (
-        <button onClick={() => switchMode("link")}>Back to sign in</button>
+        <div className="inbox">
+          <MailCheck size={36} />
+          <p role="status">
+            {kind === "signup"
+              ? "Confirm your email to finish creating your account."
+              : kind === "forgot"
+                ? "If you have an account, you’ll receive a password reset link."
+                : "Use the sign-in link to open your exchanges."}
+          </p>
+          <strong>{address.trim()}</strong>
+          <button
+            className="btn"
+            disabled={busy || seconds > 0}
+            onClick={() => task(() => sendAgain(kind))}
+          >
+            {seconds ? "Resend in " + seconds + "s" : "Resend email"}
+          </button>
+          <button disabled={busy} onClick={() => switchMode("signin")}>
+            Back to sign in
+          </button>
+        </div>
       ) : ["signin", "signup", "forgot", "reset", "link"].includes(mode) ? (
-        <form className="auth" onSubmit={login}>
-          {google && ["link", "signin"].includes(mode) && (
+        <motion.form
+          key={mode}
+          className="auth"
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: "spring", duration: 0.28, bounce: 0 }}
+          noValidate
+          onSubmit={login}
+          onInput={() => {
+            warn("");
+            fail("");
+          }}
+        >
+          <p>
+            {
+              {
+                signup: "Create your first Secret Santa exchange.",
+                signin: "Sign in to manage your exchanges.",
+                forgot: "Enter your email to get a reset link.",
+                reset: "Choose a password with at least 8 characters.",
+                link: "We’ll send a link to your existing account.",
+              }[mode]
+            }
+          </p>
+          {google && ["signup", "signin"].includes(mode) && (
             <>
               <button
                 className="google"
@@ -342,92 +454,121 @@ export function Admin({ request, day, future }) {
           )}
           {mode === "signup" && (
             <label>
-              Company name
-              <input name="company" maxLength={60} required />
+              Full name
+              <input
+                name="fullName"
+                autoComplete="name"
+                placeholder="Your name"
+                maxLength={60}
+                value={fullName}
+                onChange={(e) => nameTo(e.target.value)}
+                required
+              />
             </label>
           )}
           {mode !== "reset" && (
             <label>
-              Email
+              Email address
               <input
-                name="email"
                 type="email"
-                placeholder="you@company.com"
+                name="email"
                 autoComplete="email"
+                placeholder="you@company.com"
+                value={address}
+                onChange={(e) => addressTo(e.target.value)}
                 required
               />
             </label>
           )}
-          {["signin", "signup", "reset"].includes(mode) && (
-            <label>
-              {mode === "reset" ? "New password" : "Password"}
-              <input
-                type="password"
-                name="password"
-                minLength={mode === "signin" ? 1 : 8}
-                autoComplete={
-                  mode === "signin" ? "current-password" : "new-password"
-                }
-                required
-              />
-            </label>
+          {["signup", "signin", "reset"].includes(mode) && (
+            <div className="passField">
+              <label htmlFor="teamPassword">
+                {mode === "signin"
+                  ? "Password"
+                  : mode === "reset"
+                    ? "New password"
+                    : "Create password"}
+              </label>
+              <div>
+                <input
+                  id="teamPassword"
+                  name="password"
+                  type={visible ? "text" : "password"}
+                  placeholder={
+                    mode === "signin"
+                      ? "Enter your password"
+                      : "At least 8 characters"
+                  }
+                  autoComplete={
+                    mode === "signin" ? "current-password" : "new-password"
+                  }
+                  required
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => reveal(!visible)}
+                >
+                  {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
+            </div>
           )}
+          {mode === "signin" && !local.current && (
+            <button
+              type="button"
+              className="forgot"
+              disabled={busy}
+              onClick={() => switchMode("forgot")}
+            >
+              Forgot password?
+            </button>
+          )}
+          {invalid && <small role="alert">{invalid}</small>}
           <button className="btn" disabled={busy}>
-            {
-              {
-                link: "Email me a sign-in link",
-                forgot: "Send reset link",
-                reset: "Save new password",
-                signup: "Create account",
-                signin: "Sign in",
-              }[mode]
-            }
+            {busy
+              ? "Please wait…"
+              : {
+                  signin: "Sign in",
+                  signup: "Create account",
+                  link: "Email me a sign-in link",
+                  forgot: "Send reset link",
+                  reset: "Save new password",
+                }[mode]}
           </button>
-          <div className="links">
-            {local.current ? (
+          {mode === "signin" && !local.current && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => switchMode("link")}
+            >
+              Sign in by email instead
+            </button>
+          )}
+          {mode !== "reset" && (
+            <div className="switchAuth">
+              {mode === "signup"
+                ? "Already have an account?"
+                : mode === "signin"
+                  ? "New here?"
+                  : ""}{" "}
               <button
                 type="button"
+                disabled={busy}
                 onClick={() =>
-                  switchMode(mode === "signup" ? "signin" : "signup")
+                  switchMode(mode === "signin" ? "signup" : "signin")
                 }
               >
                 {mode === "signup"
-                  ? "Already registered? Sign in"
-                  : "Create an admin account"}
+                  ? "Sign in"
+                  : mode === "signin"
+                    ? "Create an account"
+                    : "Back to sign in"}
               </button>
-            ) : (
-              <>
-                {mode === "signin" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => switchMode("forgot")}
-                  >
-                    Forgot password?
-                  </button>
-                )}
-                {mode !== "reset" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      switchMode(mode === "link" ? "signin" : "link")
-                    }
-                  >
-                    {mode === "link"
-                      ? "Use a password"
-                      : mode === "forgot"
-                        ? "Back to sign in"
-                        : "Use an email link"}
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-          {local.current && (
-            <small>Local server account. Use a unique password.</small>
+            </div>
           )}
-        </form>
+          {local.current && <small>Local account on this server only.</small>}
+        </motion.form>
       ) : mode === "games" ? (
         <>
           <div className="row">
@@ -439,8 +580,20 @@ export function Admin({ request, day, future }) {
                   if (local.current) {
                     await post({ op: "logout" });
                     delete localStorage.adminToken;
-                  } else await adminClient.auth.signOut({ scope: "local" });
-                  switchMode(local.current ? "signin" : "link");
+                    delete localStorage.adminCompany;
+                  } else {
+                    const { error } = await adminClient.auth.signOut({
+                      scope: "local",
+                    });
+                    if (error) throw error;
+                  }
+                  list([]);
+                  identify("");
+                  addressTo("");
+                  nameTo("");
+                  org("");
+                  edit([]);
+                  switchMode("signin");
                 })
               }
             >
@@ -448,20 +601,7 @@ export function Admin({ request, day, future }) {
               Sign out
             </button>
           </div>
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => {
-              key.current = Array.from(
-                crypto.getRandomValues(new Uint8Array(16)),
-                (b) => b.toString(16).padStart(2, "0"),
-              ).join("");
-              edit(Array.from({ length: 3 }, () => ({ name: "", email: "" })));
-              set("new");
-              fail("");
-              tell("");
-            }}
-          >
+          <button className="btn" disabled={busy} onClick={newExchange}>
             <Plus />
             Create exchange
           </button>
@@ -486,7 +626,7 @@ export function Admin({ request, day, future }) {
         </>
       ) : (
         <>
-          <button disabled={busy} onClick={() => task(refresh)}>
+          <button disabled={busy} onClick={() => task(() => refresh())}>
             <ChevronLeft size={16} /> Exchanges
           </button>
           {mode === "new" ? (
@@ -506,7 +646,7 @@ export function Admin({ request, day, future }) {
                   name="company"
                   required
                   maxLength={60}
-                  defaultValue={company}
+                  defaultValue={local.current ? "" : company}
                 />
               </label>
               <div className="fields">
@@ -545,7 +685,6 @@ export function Admin({ request, day, future }) {
             </form>
           ) : (
             <>
-              <h3>{game.title}</h3>
               <small>
                 {game.budget} · {game.date}
               </small>

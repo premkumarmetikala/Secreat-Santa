@@ -20,7 +20,7 @@ export async function localAdmin(db, a, token) {
     if (a.op === "register") {
       check(
         !u && a.company?.trim(),
-        "Enter a company name or sign in if registered.",
+        "Enter your name or sign in if already registered.",
       );
       db.prepare("INSERT INTO organizers VALUES(?,?,?,?)").run(
         email,

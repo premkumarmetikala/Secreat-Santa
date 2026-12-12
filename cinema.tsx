@@ -270,6 +270,10 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
                 Create for your team
                 <ArrowRight size={15} />
               </button>
+              <span className="returning">
+                Already organizing?{" "}
+                <button onClick={() => M("Sign in")}>Sign in</button>
+              </span>
               {last && (
                 <button onClick={() => M("Saved match")}>My match</button>
               )}

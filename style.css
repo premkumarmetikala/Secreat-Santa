@@ -2132,3 +2132,153 @@ html:has(.experience.home) {
     transform: none;
   }
 }
+.nextActions .under .returning {
+  color: #fff2dd;
+  font: 500 14px N;
+  text-shadow: 0 1px 5px #000;
+}
+.nextActions .under .returning button:first-child {
+  padding: 0 5px;
+  color: #ffdfa2;
+  background: none;
+  border: none;
+  backdrop-filter: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sheet.teamSheet {
+  animation: none;
+  overscroll-behavior: contain;
+  background: linear-gradient(150deg, #392b25ed, #161318f5);
+  backdrop-filter: blur(30px) saturate(135%);
+  scroll-padding: 20px;
+}
+.sheet.teamSheet h2 {
+  margin: 0;
+  font: 600 clamp(30px, 6vw, 36px)/1.04 F;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.teamSheet .auth {
+  gap: 12px;
+}
+.teamSheet .auth p,
+.inbox p {
+  margin: 0 0 6px;
+  color: #e4d7cd;
+}
+.teamSheet label {
+  font: 600 14px N;
+}
+.teamSheet .auth input {
+  height: 48px;
+  margin-top: 6px;
+  border-radius: 14px;
+  background: #0e09084a;
+  border: 1px solid #fff3;
+  color: #fff;
+  padding-inline: 14px;
+}
+.teamSheet input:focus-visible {
+  outline: 2px solid #ebca91;
+  outline-offset: 1px;
+}
+.passField > div {
+  position: relative;
+}
+.teamSheet .passField input {
+  padding-right: 50px;
+}
+.passField button {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 44px;
+  color: #efdecc;
+}
+.teamSheet .forgot {
+  align-self: flex-end;
+  margin: -11px 0;
+  color: #ffdc9f;
+}
+.switchAuth {
+  text-align: center;
+  color: #ddd0c3;
+}
+.switchAuth button {
+  display: inline-flex;
+  color: #ffdc9f;
+  padding-inline: 5px;
+}
+.teamSheet .auth [role="alert"] {
+  color: #ffbfb2;
+}
+.teamSheet .inbox {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.inbox svg {
+  color: #ffdba6;
+}
+.inbox strong {
+  max-width: 100%;
+}
+.inbox .btn {
+  width: 100%;
+}
+.grab {
+  display: none;
+}
+@media (max-width: 640px) {
+  .sheet.teamSheet {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    padding: 32px 20px max(16px, env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+    max-height: 96dvh;
+  }
+  .grab {
+    position: absolute;
+    top: 0;
+    left: 18%;
+    width: 64%;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+  }
+  .grab:before {
+    content: "";
+    width: 40px;
+    height: 5px;
+    border-radius: 8px;
+    background: #fff5;
+  }
+  .nextActions .under {
+    gap: 0 10px;
+  }
+  .nextActions .under .returning {
+    width: 100%;
+    text-align: center;
+  }
+  .nextActions .under .returning button:first-child {
+    min-height: 44px;
+  }
+}
+@media (max-height: 530px) {
+  .nextActions .under .returning {
+    width: auto;
+    font-size: 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sheet.teamSheet {
+    background: #251d1b;
+    backdrop-filter: none;
+  }
+}

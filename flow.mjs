@@ -24,18 +24,26 @@ try {
   await p.screenshot({ path: "/tmp/end.png" });
   const tap = (name) => click(p, name);
   await tap("Create for your team");
-  await tap("Create an admin account");
   const fill = (key, v) => p.locator("input[name=" + key + "]").fill(v);
-  await fill("company", "Office");
+  await fill("fullName", "Prem");
   await fill("email", "test@example.org");
   await fill("password", "Christmas!123");
   await tap("Create account");
-  await tap("Create exchange");
+  await fill("company", "Office");
   await fill("title", "Snow");
   await fill("amount", "200");
   for (let i = 1; i <= 3; i++)
     await p.getByLabel("Player " + i + " name").fill("Player " + i);
   await tap("Save exchange");
+  await tap("Exchanges");
+  await tap("Sign out");
+  await fill("email", "test@example.org");
+  await fill("password", "Christmas!123");
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Sign in", exact: true })
+    .click();
+  await p.getByRole("button", { name: /Snow/ }).click();
   await tap("Draw names");
   await tap("Lock and draw");
   const code = (await p.locator(".code").first().innerText()).replaceAll(

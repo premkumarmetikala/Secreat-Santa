@@ -27,7 +27,8 @@ try {
           : {},
     });
   });
-  await p.route("**/api", (r) => r.fulfill({ json: { games: [] } }));
+  let games = [];
+  await p.route("**/api", (r) => r.fulfill({ json: { games } }));
   const tap = (name) => p.getByRole("button", { name, exact: true }).click();
   await p.goto(origin);
   const frame = (i) =>
@@ -49,18 +50,34 @@ try {
   }
   await tap("Create for your team");
   await p.getByText("Continue with Google").waitFor();
-  await p.locator("[name=email]").fill("test@example.org");
+  const email = p.locator("[name=email]");
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: "/tmp/sign-up.png" });
+  await email.fill("test@example.org");
+  await tap("Sign in");
+  assert.equal(await email.inputValue(), "test@example.org");
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: "/tmp/sign-in.png" });
+  await tap("Create an account");
+  await p.locator("[name=fullName]").fill("Prem");
+  await p.locator("[name=password]").fill("testing123");
+  await tap("Show password");
+  assert.equal(await p.locator("[name=password]").getAttribute("type"), "text");
+  await tap("Create account");
+  await p.getByText(/Confirm your email/).waitFor();
+  assert(calls.includes("/auth/v1/signup"));
+  await tap("Back to sign in");
+  await tap("Sign in by email instead");
   await tap("Email me a sign-in link");
-  await p.getByText(/Open the link/).waitFor();
+  await p.getByText(/Use the sign-in link/).waitFor();
   assert(calls.includes("/auth/v1/otp"));
   await tap("Back to sign in");
-  await tap("Use a password");
   await tap("Forgot password?");
   await p.locator("[name=email]").fill("test@example.org");
   await tap("Send reset link");
   await p.getByText(/Check your inbox/).waitFor();
   assert(calls.includes("/auth/v1/recover"));
-  for (const type of ["recovery", "magiclink"]) {
+  for (const type of ["signup", "recovery", "magiclink"]) {
     await p.goto("about:blank");
     await p.goto(
       origin +
@@ -71,7 +88,12 @@ try {
       await p.locator("[name=password]").fill("valid-test-password");
       await tap("Save new password");
     }
-    await p.getByText("Create exchange", { exact: true }).waitFor();
+    if (type === "signup") {
+      await p.getByText("Save exchange", { exact: true }).waitFor();
+      games = [
+        { title: "Team party", code: "A", count: 3, date: "2099-12-25" },
+      ];
+    } else await p.getByRole("button", { name: /Team party/ }).waitFor();
   }
   console.log(
     "Passed mobile reversal, resize, email and reset with simulated Auth",

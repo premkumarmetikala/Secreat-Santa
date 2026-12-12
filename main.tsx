@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import {
   motion,
   MotionConfig,
+  useDragControls,
   AnimatePresence,
   useReducedMotion,
 } from "framer-motion";
@@ -215,16 +216,47 @@ function FrostedCard({ children }) {
   );
 }
 function FestiveModal({ title, close, children }) {
+  const organizer = title === "Create for your team" || title === "Sign in";
+  const controls = useDragControls();
+  const reduced = useReducedMotion();
   return (
     <Dialog.Root open onOpenChange={(v) => !v && close()}>
       <Dialog.Portal>
         <Dialog.Overlay className="shade" />
-        <Dialog.Content className="sheet" aria-describedby={undefined}>
-          <Dialog.Title>{title}</Dialog.Title>
-          <Dialog.Close className="round close" aria-label="Close">
-            <X />
-          </Dialog.Close>
-          {children}
+        <Dialog.Content asChild aria-describedby={undefined}>
+          <motion.div
+            className={"sheet" + (organizer ? " teamSheet" : "")}
+            initial={organizer ? { opacity: 0, y: reduced ? 0 : 25 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", duration: 0.32, bounce: 0 }}
+            drag={organizer ? "y" : false}
+            dragListener={false}
+            dragControls={controls}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.8 }}
+            dragMomentum={false}
+            onDragEnd={(_, info) => {
+              if (
+                info.offset.y > 100 ||
+                (info.offset.y > 24 && info.velocity.y > 550)
+              )
+                close();
+            }}
+          >
+            {organizer ? (
+              <div
+                className="grab"
+                aria-hidden
+                onPointerDown={(e) => controls.start(e)}
+              />
+            ) : (
+              <Dialog.Title>{title}</Dialog.Title>
+            )}
+            <Dialog.Close className="round close" aria-label="Close">
+              <X />
+            </Dialog.Close>
+            {children}
+          </motion.div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -449,7 +481,7 @@ function App() {
               location.hash === "#admin" ||
               location.search === "?admin=1") &&
             !offline
-          ? "Create for your team"
+          ? "Sign in"
           : "",
     ),
     [sound, S] = state(true),
@@ -850,8 +882,13 @@ function App() {
       </main>
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Create for your team" ? (
-            <Admin request={requestJSON} day={day} future={future} />
+          {modal === "Create for your team" || modal === "Sign in" ? (
+            <Admin
+              initial={modal === "Sign in" ? "signin" : "signup"}
+              request={requestJSON}
+              day={day}
+              future={future}
+            />
           ) : modal === "Saved match" ? (
             <>
               <p>
