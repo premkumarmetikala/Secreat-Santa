@@ -11,4 +11,11 @@ if (
   html.includes(process.env.SUPABASE_SERVICE_KEY)
 )
   throw Error("Private key marker in client");
-writeFileSync(path, html);
+// Fetch the opening frames while the offline-compatible app bundle streams.
+writeFileSync(
+  path,
+  html.replace(
+    /<html[^>]*>/,
+    '$&<link rel="preload" href="/film/hd-0.bin" as="fetch" crossorigin="anonymous">',
+  ),
+);

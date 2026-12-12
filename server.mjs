@@ -137,6 +137,17 @@ if (
     ),
   );
   createServer((req, res) => {
+    if (/^\/film\/hd-(?:[0-9]|1[0-9]|2[0-3])\.bin$/.test(req.url)) {
+      try {
+        const file = readFileSync(new URL("./dist" + req.url, import.meta.url));
+        res.setHeader("Content-Type", "application/octet-stream");
+        res.setHeader("Cache-Control", "public, max-age=86400");
+        return res.end(file);
+      } catch {
+        res.statusCode = 404;
+        return res.end();
+      }
+    }
     if (
       req.url === "/api" ||
       req.url === "/config" ||

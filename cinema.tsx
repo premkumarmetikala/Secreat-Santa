@@ -1,3 +1,4 @@
+import { hdSource, loadSection } from "./film-hd";
 import React, { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import {
@@ -54,8 +55,34 @@ export function Film({ screen, opening }) {
       start = performance.now(),
       target = 0,
       pos = 0;
-    const get = (i: number) => {
+    const sharp = new Map<number, HTMLImageElement>();
+    const watching = new Set<Promise<void>>();
+    const redraw = () => {
+      if (active && !raf) raf = requestAnimationFrame(paint);
+    };
+    const get = (i: number, preview = false) => {
       if (i < 0 || i >= frames.length) return;
+      const src = hdSource(i);
+      if (src && !sharp.has(i)) {
+        const image = new Image();
+        image.decoding = "async";
+        image.onload = redraw;
+        image.src = src;
+        sharp.set(i, image);
+      }
+      const image = sharp.get(i);
+      if (image?.complete && image.naturalWidth) return image;
+      if (!src) {
+        const loading = loadSection(i);
+        if (loading && !watching.has(loading)) {
+          watching.add(loading);
+          loading.then(() => {
+            watching.delete(loading);
+            redraw();
+          });
+        }
+      }
+      if (!preview) return;
       if (!cache.has(i)) {
         const img = new Image();
         img.decoding = "async";
@@ -64,6 +91,9 @@ export function Film({ screen, opening }) {
       }
       return cache.get(i);
     };
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    let drawn: HTMLImageElement;
     const touch = matchMedia("(pointer: coarse)");
     let atEnd = false,
       previousMax = 0,
@@ -109,8 +139,10 @@ export function Film({ screen, opening }) {
             : Math.min(144, 110 + Math.floor((t - start) * 0.025));
       } else i = 191;
       if (i !== last) direction = i < last ? -1 : 1;
-      const img = get(i);
-      if (i !== last && img?.complete && img.naturalWidth) {
+      const img = get(i, true);
+      if (img !== drawn && img?.complete && img.naturalWidth) {
+        drawn = img;
+        c.dataset.quality = String(img.naturalWidth);
         ctx.drawImage(img, 0, 0, c.width, c.height);
         last = i;
         c.dataset.frame = String(i);
@@ -121,6 +153,8 @@ export function Film({ screen, opening }) {
         const next = i + j * direction;
         if (screen !== "home" || next <= 110) get(next);
       }
+      for (const key of sharp.keys())
+        if (Math.abs(i - key) > 4) sharp.delete(key);
       for (const key of cache.keys())
         if (Math.abs(i - key) > 7) cache.delete(key);
       if (
@@ -144,7 +178,7 @@ export function Film({ screen, opening }) {
   }, [screen, opening, motionOff]);
   return (
     <div className="film" aria-hidden>
-      <canvas width={1440} height={810} ref={canvas} />
+      <canvas width={1920} height={1080} ref={canvas} />
       <div className="veil" />
       {Array.from({ length: 46 }, (_, i) => (
         <i

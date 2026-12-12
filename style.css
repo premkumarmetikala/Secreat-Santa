@@ -2282,3 +2282,169 @@ html:has(.experience.home) {
     backdrop-filter: none;
   }
 }
+.sheet.teamSheet:has(.account) {
+  width: min(420px, calc(100% - 28px));
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  border-radius: 28px;
+  padding: 28px 30px 20px;
+  border-color: #fff2;
+  background: linear-gradient(145deg, #282422f7, #141414f5);
+  box-shadow:
+    inset 0 1px #ffffff0a,
+    0 16px 50px #1009034a;
+}
+.teamSheet:has(.account) .close {
+  width: 36px;
+  height: 36px;
+  top: 10px;
+  right: 10px;
+  border: none;
+  background: none;
+  color: #ddd3c8;
+}
+.teamSheet:has(.account) .close svg {
+  width: 18px;
+}
+.teamSheet .account {
+  gap: 0;
+  font: 500 14px/1.45 N;
+}
+.accountMark {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ffdfaa;
+  color: #412711;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  margin-bottom: 14px;
+}
+.sheet.teamSheet .account h2 {
+  font: 700 23px/1.22 N;
+  letter-spacing: -0.035em;
+  text-align: center;
+  padding: 0;
+}
+.account .auth > p {
+  margin: 6px 0 7px;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.45;
+  font-size: 14px;
+  color: #c4bdb7;
+}
+.teamSheet .account .auth {
+  gap: 16px;
+}
+.account .methods {
+  display: flex;
+  gap: 10px;
+}
+.account .methods button {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #fff3;
+  background: #ffffff09;
+  border-radius: 13px;
+  font: 600 14px N;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.account .methods button:hover {
+  background: #fff2;
+}
+.account .divider {
+  font-size: 12px;
+  color: #c1b9b1;
+}
+.account .auth input {
+  margin-top: 7px;
+  padding: 0 13px;
+  min-height: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border-color: #ffffff24;
+  background: #07060652;
+}
+.account .auth input::placeholder {
+  color: #a49e98;
+}
+.account .auth label {
+  font: 600 14px N;
+}
+.account .passwordRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.account .passwordRow .forgot {
+  position: static;
+  width: auto;
+  margin: -12px 0;
+  font: 550 13px N;
+  color: #f1d6ad;
+}
+.account .passField input {
+  padding-right: 44px;
+}
+.account .passField div button {
+  bottom: 1px;
+}
+.teamSheet .account .auth .btn {
+  margin: 4px 0 0;
+  border-radius: 13px;
+  background: #ffe0ad;
+  box-shadow: none;
+  color: #281c12;
+  font: 750 15px N;
+}
+.teamSheet .account .auth .btn:hover {
+  background: #ffeac7;
+  transform: translateY(-1px);
+}
+.account .switchAuth {
+  margin-top: 18px;
+  padding-top: 9px;
+  border-top: 1px solid #ffffff19;
+  color: #c4beb8;
+}
+.account .switchAuth button {
+  min-height: 44px;
+}
+.account .switchAuth button:hover,
+.account .forgot:hover {
+  text-decoration: underline;
+}
+.account .inbox {
+  margin-top: 12px;
+}
+.account .inbox > svg {
+  display: none;
+}
+@media (max-width: 640px) {
+  .sheet.teamSheet:has(.account) {
+    top: auto;
+    width: 100%;
+    padding: 28px 22px max(12px, env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+  }
+  .accountMark {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 10px;
+  }
+  .teamSheet .account .auth {
+    gap: 13px;
+  }
+  .account .switchAuth {
+    margin-top: 14px;
+    padding-top: 6px;
+  }
+}

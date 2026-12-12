@@ -1,7 +1,7 @@
 import React, { useState as state, useEffect, useRef } from "react";
 import { Title } from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, MailCheck } from "lucide-react";
+import { Eye, EyeOff, MailCheck, Snowflake } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import {
   Plus,
@@ -341,14 +341,27 @@ export function Admin({ request, day, future, initial }) {
   );
   const remaining =
     game?.players.filter((p) => !p.claimed && p.email && !p.sent) || [];
+  const account = [
+    "signin",
+    "signup",
+    "forgot",
+    "link",
+    "reset",
+    "sent",
+  ].includes(mode);
   return (
-    <section className="organizer">
+    <section className={"organizer" + (account ? " account" : "")}>
+      {account && (
+        <div className="accountMark" aria-hidden>
+          <Snowflake size={24} />
+        </div>
+      )}
       <Title>
         {
           {
             loading: "Your team",
-            signin: "Welcome back.",
-            signup: "Bring your team together.",
+            signin: "Sign in to Secret Santa",
+            signup: "Create your account",
             forgot: "Forgot your password?",
             reset: "Set a new password",
             link: "Sign in by email",
@@ -384,167 +397,182 @@ export function Admin({ request, day, future, initial }) {
           </button>
         </div>
       ) : ["signin", "signup", "forgot", "reset", "link"].includes(mode) ? (
-        <motion.form
-          key={mode}
-          className="auth"
-          initial={{ opacity: 0, y: 5 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: "spring", duration: 0.28, bounce: 0 }}
-          noValidate
-          onSubmit={login}
-          onInput={() => {
-            warn("");
-            fail("");
-          }}
-        >
-          <p>
-            {
+        <>
+          {" "}
+          <motion.form
+            key={mode}
+            className="auth"
+            initial={{ opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", duration: 0.28, bounce: 0 }}
+            noValidate
+            onSubmit={login}
+            onInput={() => {
+              warn("");
+              fail("");
+            }}
+          >
+            <p>
               {
-                signup: "Create your first Secret Santa exchange.",
-                signin: "Sign in to manage your exchanges.",
-                forgot: "Enter your email to get a reset link.",
-                reset: "Choose a password with at least 8 characters.",
-                link: "We’ll send a link to your existing account.",
-              }[mode]
-            }
-          </p>
-          {google && ["signup", "signin"].includes(mode) && (
-            <>
-              <button
-                className="google"
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  task(async () => {
-                    const { error } = await adminClient.auth.signInWithOAuth({
-                      provider: "google",
-                      options: { redirectTo: location.origin + "/" },
-                    });
-                    if (error) throw error;
-                  })
-                }
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.54H2.15v2.84A11 11 0 0 0 12 23Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.3 9.14 5.37 12 5.37Z"
-                  />
-                </svg>
-                Continue with Google
-              </button>
-              <span className="divider">or</span>
-            </>
-          )}
-          {mode === "signup" && (
-            <label>
-              Full name
-              <input
-                name="fullName"
-                autoComplete="name"
-                placeholder="Your name"
-                maxLength={60}
-                value={fullName}
-                onChange={(e) => nameTo(e.target.value)}
-                required
-              />
-            </label>
-          )}
-          {mode !== "reset" && (
-            <label>
-              Email address
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                placeholder="you@company.com"
-                value={address}
-                onChange={(e) => addressTo(e.target.value)}
-                required
-              />
-            </label>
-          )}
-          {["signup", "signin", "reset"].includes(mode) && (
-            <div className="passField">
-              <label htmlFor="teamPassword">
-                {mode === "signin"
-                  ? "Password"
-                  : mode === "reset"
-                    ? "New password"
-                    : "Create password"}
-              </label>
-              <div>
+                {
+                  signup: "Create your first Secret Santa exchange.",
+                  signin: "Pick up where you left off.",
+                  forgot: "Enter your email to get a reset link.",
+                  reset: "Choose a password with at least 8 characters.",
+                  link: "We’ll send a link to your existing account.",
+                }[mode]
+              }
+            </p>
+            {!local.current &&
+              (mode === "signin" || (google && mode === "signup")) && (
+                <>
+                  <div className="methods">
+                    {google && (
+                      <button
+                        className="google"
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          task(async () => {
+                            const { error } =
+                              await adminClient.auth.signInWithOAuth({
+                                provider: "google",
+                                options: { redirectTo: location.origin + "/" },
+                              });
+                            if (error) throw error;
+                          })
+                        }
+                      >
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path
+                            fill="#4285F4"
+                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.54H2.15v2.84A11 11 0 0 0 12 23Z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86Z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.3 9.14 5.37 12 5.37Z"
+                          />
+                        </svg>
+                        {mode === "signup" ? "Continue with Google" : "Google"}
+                      </button>
+                    )}
+                    {mode === "signin" && !local.current && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => switchMode("link")}
+                      >
+                        <Mail size={17} />
+                        {google ? "Email link" : "Sign in with an email link"}
+                      </button>
+                    )}
+                  </div>
+                  <span className="divider">
+                    {mode === "signup" ? "or with email" : "or with password"}
+                  </span>
+                </>
+              )}
+            {mode === "signup" && (
+              <label>
+                Full name
                 <input
-                  id="teamPassword"
-                  name="password"
-                  type={visible ? "text" : "password"}
-                  placeholder={
-                    mode === "signin"
-                      ? "Enter your password"
-                      : "At least 8 characters"
-                  }
-                  autoComplete={
-                    mode === "signin" ? "current-password" : "new-password"
-                  }
+                  name="fullName"
+                  autoComplete="name"
+                  placeholder="Your name"
+                  maxLength={60}
+                  value={fullName}
+                  onChange={(e) => nameTo(e.target.value)}
                   required
                 />
-                <button
-                  type="button"
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  onClick={() => reveal(!visible)}
-                >
-                  {visible ? <EyeOff size={19} /> : <Eye size={19} />}
-                </button>
+              </label>
+            )}
+            {mode !== "reset" && (
+              <label>
+                Email address
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  value={address}
+                  onChange={(e) => addressTo(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+            {["signup", "signin", "reset"].includes(mode) && (
+              <div className="passField">
+                <section className="passwordRow">
+                  <label htmlFor="teamPassword">
+                    {mode === "signin"
+                      ? "Password"
+                      : mode === "reset"
+                        ? "New password"
+                        : "Create password"}
+                  </label>{" "}
+                  {mode === "signin" && !local.current && (
+                    <button
+                      type="button"
+                      className="forgot"
+                      disabled={busy}
+                      onClick={() => switchMode("forgot")}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </section>
+                <div>
+                  <input
+                    id="teamPassword"
+                    name="password"
+                    type={visible ? "text" : "password"}
+                    placeholder={
+                      mode === "signin"
+                        ? "Enter your password"
+                        : "At least 8 characters"
+                    }
+                    autoComplete={
+                      mode === "signin" ? "current-password" : "new-password"
+                    }
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => reveal(!visible)}
+                  >
+                    {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-          {mode === "signin" && !local.current && (
-            <button
-              type="button"
-              className="forgot"
-              disabled={busy}
-              onClick={() => switchMode("forgot")}
-            >
-              Forgot password?
+            )}
+            {invalid && <small role="alert">{invalid}</small>}
+            <button className="btn" disabled={busy}>
+              {busy
+                ? "Please wait…"
+                : {
+                    signin: "Sign in",
+                    signup: "Create account",
+                    link: "Email me a sign-in link",
+                    forgot: "Send reset link",
+                    reset: "Save new password",
+                  }[mode]}
             </button>
-          )}
-          {invalid && <small role="alert">{invalid}</small>}
-          <button className="btn" disabled={busy}>
-            {busy
-              ? "Please wait…"
-              : {
-                  signin: "Sign in",
-                  signup: "Create account",
-                  link: "Email me a sign-in link",
-                  forgot: "Send reset link",
-                  reset: "Save new password",
-                }[mode]}
-          </button>
-          {mode === "signin" && !local.current && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => switchMode("link")}
-            >
-              Sign in by email instead
-            </button>
-          )}
+            {local.current && <small>Local account on this server only.</small>}
+          </motion.form>
           {mode !== "reset" && (
             <div className="switchAuth">
               {mode === "signup"
@@ -567,8 +595,7 @@ export function Admin({ request, day, future, initial }) {
               </button>
             </div>
           )}
-          {local.current && <small>Local account on this server only.</small>}
-        </motion.form>
+        </>
       ) : mode === "games" ? (
         <>
           <div className="row">

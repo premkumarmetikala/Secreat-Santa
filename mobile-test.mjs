@@ -48,6 +48,9 @@ try {
       await frame(0);
     }
   }
+  await p.waitForFunction(
+    () => document.querySelector("canvas").dataset.quality === "1920",
+  );
   await tap("Create for your team");
   await p.getByText("Continue with Google").waitFor();
   const email = p.locator("[name=email]");
@@ -67,7 +70,7 @@ try {
   await p.getByText(/Confirm your email/).waitFor();
   assert(calls.includes("/auth/v1/signup"));
   await tap("Back to sign in");
-  await tap("Sign in by email instead");
+  await tap("Email link");
   await tap("Email me a sign-in link");
   await p.getByText(/Use the sign-in link/).waitFor();
   assert(calls.includes("/auth/v1/otp"));

@@ -39,3 +39,8 @@ The interface uses React, TypeScript, Tailwind, shadcn/ui Button (adapted from s
 ## Development and preview
 
 After npm ci, npm run dev starts Vite with the game API. Run npm run build and npm run preview for the same API with the production build. Use node server.mjs for hosting. Serve the page and both /config and /api routes from that same Node service. A static HTTP server or downloaded HTML supports the sample and shared-device draw.
+
+## Film and design
+The hosted player loads eight-frame sections from public/film on demand. Each contains consecutive 1920 × 1080 RIFF WebPs at 16 frames per second, encoded from the supplied 24 fps original at quality 89. Keep the 192-frame timeline aligned with film.bin, the embedded offline and network fallback. Frame 110 is the closed box.
+
+The project uses the Apple Design and Design Taste Frontend skills. The Taste skill is pinned in skills-lock.json. Run `npx skills add Leonxlnx/taste-skill --skill design-taste-frontend -y` to install its local design toolkit on a new checkout.
