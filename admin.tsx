@@ -1,7 +1,6 @@
 import { Action } from "./button";
 import React, { useState as state, useEffect, useRef } from "react";
-import { Title } from "@radix-ui/react-dialog";
-import { motion } from "framer-motion";
+
 import { Eye, EyeOff, MailCheck, Snowflake } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -409,6 +408,7 @@ export function Admin({ request, day, future, initial }) {
   const remaining =
     game?.players.filter((p) => !p.claimed && p.email && !p.sent) || [];
   const account = [
+    "loading",
     "signin",
     "signup",
     "forgot",
@@ -427,10 +427,10 @@ export function Admin({ request, day, future, initial }) {
           <Snowflake size={24} />
         </div>
       )}
-      <Title ref={heading} tabIndex={-1}>
+      <h2 ref={heading} tabIndex={-1}>
         {
           {
-            loading: "Your team",
+            loading: "Sign in to Secret Santa",
             signin: "Sign in to Secret Santa",
             signup: "Create your account",
             forgot: "Forgot your password?",
@@ -442,9 +442,13 @@ export function Admin({ request, day, future, initial }) {
             manage: game?.title,
           }[mode]
         }
-      </Title>
+      </h2>
       {mode === "loading" ? (
-        <p role="status">Checking your session…</p>
+        <div
+          role="status"
+          aria-label="Loading account"
+          className="authSkeleton"
+        />
       ) : mode === "sent" ? (
         <div className="inbox">
           <MailCheck size={36} />
@@ -470,12 +474,9 @@ export function Admin({ request, day, future, initial }) {
       ) : ["signin", "signup", "forgot", "reset", "link"].includes(mode) ? (
         <>
           {" "}
-          <motion.form
+          <form
             key={mode}
             className="auth"
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.28, bounce: 0 }}
             noValidate
             onSubmit={login}
             onInput={() => {
@@ -643,7 +644,7 @@ export function Admin({ request, day, future, initial }) {
                   }[mode]}
             </Action>
             {local.current && <small>Local account on this server only.</small>}
-          </motion.form>
+          </form>
           {mode !== "reset" && (
             <div className="switchAuth">
               {mode === "signup"

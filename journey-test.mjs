@@ -49,19 +49,21 @@ try {
       "none",
     );
     await p.screenshot({ path: "/tmp/focus-" + width + ".png" });
-    assert.equal(await p.locator(".nextActions button").count(), 1);
+    assert.equal(await p.locator(".nextActions .claim button").count(), 1);
     assert.equal(await p.locator('.claim [data-action="primary"]').count(), 1);
-    const admin = p.locator('nav [data-action="utility"]');
+    const admin = p.locator("nav .guide");
     assert(
       await admin.evaluate((el) => {
         const css = getComputedStyle(el);
         return (
           css.borderWidth === "0px" &&
-          css.backgroundColor === "rgba(0, 0, 0, 0)" &&
+          css.textDecorationLine === "none" &&
           el.clientHeight >= 44
         );
       }),
     );
+    await tap("Enable music");
+    await tap("Mute music");
     await tap("Admin Login");
     await p.locator("[name=email]").waitFor();
     await p.keyboard.press("Escape");
@@ -70,9 +72,9 @@ try {
     await p.getByText("My wishlist").waitFor();
     await check("sample");
     await tap("Draw names");
-    await p.getByText("Unwrap your gift").waitFor();
+    await p.getByLabel("Reveal your recipient").waitFor();
     await check("draw");
-    await tap("Unwrap your gift");
+    await tap("Reveal your recipient");
     await p.waitForSelector(".track");
     await check("reveal");
     for (const step of ["Purchased", "Wrapped", "Ready"]) {

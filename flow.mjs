@@ -46,7 +46,7 @@ try {
   await fill("email", "test@example.org");
   await fill("password", "Christmas!123");
   await p
-    .getByRole("dialog")
+    .locator(".organizer")
     .getByRole("button", { name: "Sign in", exact: true })
     .click();
   await p.getByRole("button", { name: /Snow/ }).click();
@@ -65,6 +65,7 @@ try {
   const link = url + "/#invite=" + code;
   const guest = await page(link);
   await click(guest, "Open my gift");
+  await click(guest, "Reveal your recipient");
   await guest.waitForSelector(".track");
   await guest.getByRole("button", { name: "Purchased" }).click();
   await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();

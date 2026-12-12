@@ -11,6 +11,7 @@ import {
 } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  Hand,
   Gift,
   Plus,
   Ticket,
@@ -474,6 +475,43 @@ function Details({ g }) {
     </div>
   );
 }
+function AdminPage({ close }) {
+  function leave() {
+    if (
+      document.querySelector(".organizer[data-dirty=true]") &&
+      !confirm("Discard your unsaved exchange changes?")
+    )
+      return;
+    close();
+  }
+  useEffect(() => {
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") leave();
+    }
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  return (
+    <main className="adminContent">
+      <div className="teamSheet">
+        <button
+          type="button"
+          aria-label="Close"
+          className="adminReturn"
+          onClick={leave}
+        >
+          <ArrowLeft size={17} /> Back to gift
+        </button>
+        <Admin
+          initial="signin"
+          request={requestJSON}
+          day={day}
+          future={future}
+        />
+      </div>
+    </main>
+  );
+}
 function App() {
   const [g, set] = state<Game>(null),
     [screen, go] = state("home"),
@@ -615,27 +653,6 @@ function App() {
       if (n === seq.current) B(false);
     }
   }
-  useEffect(() => {
-    if (screen !== "draw" || !g?.managed) return;
-    const n = seq.current;
-    const t = setTimeout(() => A(), reduced ? 0 : 1520);
-    const finish = setTimeout(
-      () => {
-        if (n === seq.current) {
-          celebrate();
-          go("mission");
-        }
-      },
-      reduced ? 80 : 4580,
-    );
-    function A() {
-      if (seq.current === n) P(0);
-    }
-    return () => {
-      clearTimeout(t);
-      clearTimeout(finish);
-    };
-  }, [screen, g?.code, reduced]);
   function startDemo() {
     set({
       title: "North Pole Club",
@@ -752,6 +769,19 @@ function App() {
     scrollTo(0, 0);
     P(-1);
   }, [screen]);
+  const previousY = useRef(0);
+  React.useLayoutEffect(() => {
+    if (modal !== "Sign in") return;
+    window.scrollTo(0, 0);
+    return () => {
+      requestAnimationFrame(() => {
+        scrollTo(0, previousY.current);
+        document
+          .querySelector<HTMLElement>("nav .guide")
+          ?.focus({ preventScroll: true });
+      });
+    };
+  }, [modal]);
   const openGift = (i) => {
     if (selected >= 0) return;
     P(i);
@@ -767,199 +797,219 @@ function App() {
     );
   };
   return (
-    <div className={"experience " + screen + (selected >= 0 ? " opening" : "")}>
+    <div
+      className={
+        "experience " +
+        (modal === "Sign in" ? "adminScreen" : screen) +
+        (selected >= 0 ? " opening" : "")
+      }
+    >
       <Film screen={screen} opening={selected >= 0} />
-      <Pill {...{ M, screen, home, offline }} />
-      <main>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={screen}
-            className="page"
-            tabIndex={-1}
-            onAnimationComplete={() => {
-              if (
-                screen !== "home" &&
-                !document.querySelector("[role=dialog]") &&
-                document.activeElement === document.body
-              )
+      <Pill
+        M={(v) => {
+          previousY.current = scrollY;
+          M(v);
+        }}
+        screen={modal === "Sign in" ? "admin" : screen}
+        home={
+          modal === "Sign in"
+            ? () =>
                 document
-                  .querySelector<HTMLElement>(".page")
-                  ?.focus({ preventScroll: true });
-            }}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{
-              opacity: 0,
-              y: -8,
-              transition: {
-                duration: screen === "mission" || reduced ? 0 : 0.12,
-              },
-            }}
-            transition={{ duration: reduced ? 0 : 0.18 }}
-          >
-            {screen === "home" ? (
-              <Journey {...{ offline, M, startDemo, claim, busy }} />
-            ) : (
-              <>
-                <button
-                  className="back"
-                  onClick={() => {
-                    if (screen === "lobby") home();
-                    else {
-                      seq.current++;
-                      P(-1);
-                      go("lobby");
-                    }
-                  }}
-                >
-                  {screen === "mission" ? (
-                    <>
-                      <EyeOff size={16} />
-                      Hide recipient
-                    </>
-                  ) : (
-                    <>
-                      <ArrowLeft size={16} />
-                      {screen === "lobby" ? "Home" : "Exchange"}
-                      {demo ? " · Demo" : ""}
-                    </>
-                  )}
-                </button>
-                {screen === "lobby" && (
-                  <FrostedCard>
-                    <small className="eyebrow">
-                      <Users size={15} /> Gift exchange
-                    </small>
-                    <h2>{g.title}</h2>
-                    <Details g={g} />
-                    <CountdownTimer date={g.date} now={now} />
-                    {!g.recipient && !demo && !g.managed && (
-                      <InviteCodeCard g={g} notify={notify} />
+                  .querySelector<HTMLButtonElement>(".adminReturn")
+                  ?.click()
+            : home
+        }
+        offline={offline}
+      />
+      {modal === "Sign in" ? (
+        <AdminPage close={() => M("")} />
+      ) : (
+        <main>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={screen}
+              className="page"
+              tabIndex={-1}
+              onAnimationComplete={() => {
+                if (
+                  screen !== "home" &&
+                  !document.querySelector("[role=dialog]") &&
+                  document.activeElement === document.body
+                )
+                  document
+                    .querySelector<HTMLElement>(".page")
+                    ?.focus({ preventScroll: true });
+              }}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                y: -8,
+                transition: {
+                  duration: screen === "mission" || reduced ? 0 : 0.12,
+                },
+              }}
+              transition={{ duration: reduced ? 0 : 0.18 }}
+            >
+              {screen === "home" ? (
+                <Journey {...{ offline, M, startDemo, claim, busy }} />
+              ) : (
+                <>
+                  <button
+                    className="back"
+                    onClick={() => {
+                      if (screen === "lobby") home();
+                      else {
+                        seq.current++;
+                        P(-1);
+                        go("lobby");
+                      }
+                    }}
+                  >
+                    {screen === "mission" ? (
+                      <>
+                        <EyeOff size={16} />
+                        Hide recipient
+                      </>
+                    ) : (
+                      <>
+                        <ArrowLeft size={16} />
+                        {screen === "lobby" ? "Home" : "Exchange"}
+                        {demo ? " · Demo" : ""}
+                      </>
                     )}
-                    <div className="row">
-                      <strong>
-                        {g.players.length} {g.managed ? "players" : "joined"}
-                      </strong>
-                      <span>
-                        {g.recipient
-                          ? "Draw complete"
-                          : g.players.length < 3
-                            ? "Need " + (3 - g.players.length) + " more"
-                            : "Ready to draw"}
-                      </span>
-                    </div>
-                    <div className="bar">
-                      <motion.div
-                        animate={{
-                          width:
-                            Math.min(100, (g.players.length / 3) * 100) + "%",
-                        }}
-                      />
-                    </div>
-                    <div className="people">
-                      {g.players.map((name, i) => (
-                        <ParticipantAvatar
-                          key={i}
-                          name={name}
-                          i={i}
-                          you={i === g.i}
-                          managed={g.managed}
+                  </button>
+                  {screen === "lobby" && (
+                    <FrostedCard>
+                      <small className="eyebrow">
+                        <Users size={15} /> Gift exchange
+                      </small>
+                      <h2>{g.title}</h2>
+                      <Details g={g} />
+                      <CountdownTimer date={g.date} now={now} />
+                      {!g.recipient && !demo && !g.managed && (
+                        <InviteCodeCard g={g} notify={notify} />
+                      )}
+                      <div className="row">
+                        <strong>
+                          {g.players.length} {g.managed ? "players" : "joined"}
+                        </strong>
+                        <span>
+                          {g.recipient
+                            ? "Draw complete"
+                            : g.players.length < 3
+                              ? "Need " + (3 - g.players.length) + " more"
+                              : "Ready to draw"}
+                        </span>
+                      </div>
+                      <div className="bar">
+                        <motion.div
+                          animate={{
+                            width:
+                              Math.min(100, (g.players.length / 3) * 100) + "%",
+                          }}
                         />
-                      ))}
-                    </div>
-                    <p>
-                      One gift each. Stay within budget and keep your identity
-                      secret until exchange day.
-                    </p>
-                    <PlayerTools modal={M} g={g} />
-                    {g.recipient ? (
-                      <Action
-                        priority={finale ? "secondary" : "primary"}
-                        onClick={() => go("mission")}
-                      >
-                        <Eye /> View saved match
-                      </Action>
-                    ) : g.i === 0 ? (
-                      <Action
-                        priority="primary"
-                        disabled={g.players.length < 3 || busy}
-                        onClick={() =>
-                          g.pending.length
-                            ? M("Start without pending guests?")
-                            : act("draw")
-                        }
-                      >
-                        <Gift /> Draw names
-                      </Action>
-                    ) : (
-                      <p>Waiting for the host to start the draw…</p>
-                    )}
-                    {finale}
-                  </FrostedCard>
-                )}
-                {screen === "mission" && (
-                  <SecretRevealCard
-                    g={g}
-                    act={act}
-                    modal={M}
-
-                    finale={finale}
-                  />
-                )}
-                {["draw", "finale", "end"].includes(screen) && (
-                  <div className="cinema">
-                    {screen === "end" ? (
-                      <>
-                        <h2>
-                          The best gifts are the <em>memories we make.</em>
-                        </h2>
-                        <Action priority="primary" onClick={home}>
-                          Return home
+                      </div>
+                      <div className="people">
+                        {g.players.map((name, i) => (
+                          <ParticipantAvatar
+                            key={i}
+                            name={name}
+                            i={i}
+                            you={i === g.i}
+                            managed={g.managed}
+                          />
+                        ))}
+                      </div>
+                      <p>
+                        One gift each. Stay within budget and keep your identity
+                        secret until exchange day.
+                      </p>
+                      <PlayerTools modal={M} g={g} />
+                      {g.recipient ? (
+                        <Action
+                          priority={finale ? "secondary" : "primary"}
+                          onClick={() => go("mission")}
+                        >
+                          <Eye /> View saved match
                         </Action>
-                      </>
-                    ) : (
-                      <>
-                        <h2>
-                          {screen === "draw"
-                            ? "A gift awaits."
-                            : "It’s exchange day."}
-                        </h2>
-                        {screen === "draw" && g?.managed ? null : (
-                          <>
-                            {" "}
-                            <button
-                              className="present"
-                              aria-label="Open the present"
-                              onClick={() => openGift(0)}
-                            />
-                            <button
-                              className="lead"
-                              disabled={selected >= 0}
-                              onClick={() => openGift(0)}
-                            >
-                              Unwrap your gift <ArrowRight />
-                            </button>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-      {modal && (
+                      ) : g.i === 0 ? (
+                        <Action
+                          priority="primary"
+                          disabled={g.players.length < 3 || busy}
+                          onClick={() =>
+                            g.pending.length
+                              ? M("Start without pending guests?")
+                              : act("draw")
+                          }
+                        >
+                          <Gift /> Draw names
+                        </Action>
+                      ) : (
+                        <p>Waiting for the host to start the draw…</p>
+                      )}
+                      {finale}
+                    </FrostedCard>
+                  )}
+                  {screen === "mission" && (
+                    <SecretRevealCard
+                      g={g}
+                      act={act}
+                      modal={M}
+
+                      finale={finale}
+                    />
+                  )}
+                  {["draw", "finale", "end"].includes(screen) && (
+                    <div className="cinema">
+                      {screen === "end" ? (
+                        <>
+                          <h2>
+                            The best gifts are the <em>memories we make.</em>
+                          </h2>
+                          <Action priority="primary" onClick={home}>
+                            Return home
+                          </Action>
+                        </>
+                      ) : (
+                        <>
+                          <h2>
+                            {screen === "draw"
+                              ? "A gift awaits."
+                              : "It’s exchange day."}
+                          </h2>
+                          <button
+                            className="present"
+                            disabled={selected >= 0}
+                            aria-label={
+                              screen === "draw"
+                                ? "Reveal your recipient"
+                                : "Open the present"
+                            }
+                            onClick={() => openGift(0)}
+                          >
+                            <span className="tapHand">
+                              <Hand size={23} />
+                            </span>
+                            <span className="tapHint">
+                              {screen === "draw"
+                                ? "Tap the gift to reveal your recipient"
+                                : "Tap the gift to open"}
+                            </span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      )}
+      {modal && modal !== "Sign in" && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Sign in" ? (
-            <Admin
-              initial="signin"
-              request={requestJSON}
-              day={day}
-              future={future}
-            />
-          ) : modal === "Saved match" ? (
+          {modal === "Saved match" ? (
             <>
               <p>Your match stays the same. Open it somewhere private.</p>
               {saved.map((code) => (

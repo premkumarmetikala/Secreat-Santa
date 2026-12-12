@@ -292,7 +292,6 @@ em {
 .btn:hover {
   color: white;
   filter: brightness(1.1);
-  translate: 0 -2px;
 }
 .btn svg:not([class*="size-"]) {
   width: 21px;
@@ -621,7 +620,6 @@ select {
   transition: 0.3s;
 }
 .gift:hover {
-  transform: translateY(-11px) rotate(5deg);
   filter: drop-shadow(0 0 18px #ffca6455);
 }
 .tree {
@@ -1027,12 +1025,8 @@ footer button,
   width: 19px;
   transition: transform 0.35s;
 }
-.lead:hover svg {
-  transform: translateX(5px);
-}
 .lead:hover,
 .btn:hover {
-  transform: translateY(-2px);
   box-shadow: 0 0 30px #ffcf8155;
 }
 .soft {
@@ -1759,12 +1753,10 @@ header nav button:active {
 .nextActions .soft:hover {
   background: #34251ce6;
   border-color: white;
-  transform: translateY(-2px);
 }
 .nextActions .lead:hover,
 .btn:not(.plain):enabled:hover {
   filter: brightness(1.09);
-  transform: translateY(-2px);
 }
 .nextActions button:active,
 .btn:enabled:active {
@@ -2040,7 +2032,7 @@ html:has(.experience.home) {
 }
 .journey .nextActions:has(.claim) {
   bottom: calc(
-    var(--keyboard, 0px) + max(20px, env(safe-area-inset-bottom), 5svh)
+    var(--keyboard, 0px) + max(8px, env(safe-area-inset-bottom), 1.5svh)
   );
 }
 
@@ -2335,7 +2327,6 @@ html:has(.experience.home) {
 }
 .teamSheet .account .auth .btn:hover {
   background: #ffeac7;
-  transform: translateY(-1px);
 }
 .account .switchAuth {
   margin-top: 18px;
@@ -2621,4 +2612,121 @@ button.utilityAction:focus-visible {
   header nav button.utilityAction {
     padding-inline: 8px;
   }
+}
+header nav .music {
+  width: 44px;
+  background: none;
+  border: 0;
+}
+header nav .guide:hover {
+  text-decoration: none;
+}
+.nextActions button.instructions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 44px;
+  color: #fff6e6;
+  font: 600 13px N;
+  text-shadow: 0 1px 4px #100900;
+}
+.nextActions button.instructions svg {
+  width: 15px;
+  height: 15px;
+}
+.present {
+  display: grid;
+  place-items: center;
+  left: 50%;
+  translate: -50% 0;
+  border: none;
+  background: none;
+  color: white;
+  touch-action: manipulation;
+}
+.tapHand {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #35180555;
+  border: 1px solid #fff9;
+}
+.tapHand:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid white;
+  border-radius: 50%;
+  animation: tapRing 2s ease-out infinite;
+}
+@keyframes tapRing {
+  to {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+.tapHint {
+  position: absolute;
+  top: calc(100% + 4svh);
+  width: 90vw;
+  text-shadow: 0 1px 6px #180b04;
+  font: 600 15px N;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tapHand:after {
+    animation: none;
+  }
+}
+.adminScreen {
+  min-height: 100svh;
+  background: #171411;
+}
+.adminScreen canvas,
+.adminScreen .veil {
+  display: none;
+}
+.adminScreen .adminContent {
+  display: block;
+  position: relative;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at top, #392a20, #161411 78%);
+  padding: 110px 20px 48px;
+}
+.adminScreen .teamSheet {
+  position: relative;
+  margin: auto;
+  width: min(100%, 620px);
+  text-align: left;
+}
+.adminScreen .teamSheet:has(.account) {
+  max-width: 380px;
+}
+.adminScreen .teamSheet h2 {
+  font: 600 38px/1.1 F;
+  margin: 10px 0;
+}
+.adminScreen .account h2 {
+  text-align: center;
+}
+.adminReturn {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 14px N;
+  color: #ffe1ab;
+  margin-bottom: 14px;
+}
+.authSkeleton {
+  height: 210px;
+  background: repeating-linear-gradient(
+    transparent 0 23px,
+    #ffffff08 23px 70px
+  );
+  border-radius: 14px;
 }

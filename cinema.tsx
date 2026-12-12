@@ -1,3 +1,4 @@
+import { Music } from "./Music";
 import { Action } from "./button";
 import { hdSource, loadSection } from "./film-hd";
 import React, { useEffect, useRef, useState } from "react";
@@ -339,6 +340,9 @@ export function Journey({ offline, M, startDemo, claim, busy }) {
                 Open my gift <ArrowRight />
               </Action>
             </form>
+            <button className="instructions" onClick={() => M("How to play")}>
+              <CircleHelp size={15} /> How to play
+            </button>
           </>
         )}
       </div>
@@ -366,19 +370,12 @@ export function Pill({ M, screen, home, offline }) {
         >
           <Snowflake aria-hidden="true" />
         </button>
-        <button
-          className="guide"
-          onClick={() => M("How to play")}
-          aria-label="How to play"
-        >
-          <CircleHelp />
-          <span>How to play</span>
-        </button>
         {atHome && !offline && (
-          <Action priority="utility" type="button" onClick={() => M("Sign in")}>
+          <button className="guide" onClick={() => M("Sign in")}>
             Admin Login
-          </Action>
+          </button>
         )}
+        <Music />
       </nav>
     </header>
   );
