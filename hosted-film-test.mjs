@@ -69,7 +69,7 @@ try {
   await loaded(0);
   await seek(110);
   await loaded(110);
-  await p.getByRole("button", { name: "Admin Login", exact: true }).click();
+  await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.locator("#teamPassword").waitFor();
   await p.getByRole("button", { name: "Close", exact: true }).click();
   await loaded(110);

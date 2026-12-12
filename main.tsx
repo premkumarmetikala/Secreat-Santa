@@ -1,4 +1,3 @@
-import { audioBus, useWinter } from "./winter";
 import { Admin } from "./admin";
 import { Friends } from "./friends";
 import React, { useEffect, useState as state, useRef } from "react";
@@ -15,8 +14,6 @@ import {
   Gift,
   Plus,
   Ticket,
-  Volume2,
-  VolumeX,
   CircleHelp,
   Play,
   ChevronRight,
@@ -171,7 +168,7 @@ async function api(a): Promise<Game> {
     return send();
   }
 }
-function celebrate(sound) {
+function celebrate() {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
     confetti({
       particleCount: 145,
@@ -179,20 +176,6 @@ function celebrate(sound) {
       origin: { y: 0.59 },
       colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
       zIndex: 100,
-    });
-  const ctx = audioBus()?.context;
-  if (sound && ctx)
-    [523, 659, 784, 1046, 1568].forEach((f, i) => {
-      let o = ctx.createOscillator(),
-        g = ctx.createGain(),
-        t = ctx.currentTime + i * 0.1;
-      o.frequency.value = f;
-      o.connect(g);
-      g.connect(audioBus());
-      g.gain.setValueAtTime(0.11, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
-      o.start(t);
-      o.stop(t + 1.4);
     });
 }
 function ChristmasButton({
@@ -218,7 +201,7 @@ function FrostedCard({ children }) {
   );
 }
 function FestiveModal({ title, close, children }) {
-  const organizer = title === "Sign in";
+  const organizer = title === "Create for your team" || title === "Sign in";
   const controls = useDragControls();
   const trigger = useRef(document.activeElement as HTMLElement);
   const closeSheet = () => {
@@ -518,8 +501,6 @@ function App() {
           ? "Sign in"
           : "",
     ),
-    [volume, setVolume] = state(Number(localStorage.santaVolume) || 0.48),
-    [sound, S] = state(localStorage.santaSound !== "false"),
     [busy, B] = state(false),
     [toast, T] = state(""),
     [now, N] = state(Date.now()),
@@ -547,7 +528,6 @@ function App() {
     localStorage.games = JSON.stringify(games);
     R(games);
   }
-  useWinter(sound, volume);
   const saved = [
     ...new Set([personal, ...Object.keys(recent).reverse()]),
   ].filter((code) => /^[A-F0-9]{16}$/.test(code));
@@ -653,7 +633,7 @@ function App() {
     const finish = setTimeout(
       () => {
         if (n === seq.current) {
-          celebrate(sound);
+          celebrate();
           go("mission");
         }
       },
@@ -723,7 +703,7 @@ function App() {
         I([]);
         if (op === "read" && r.managed) go("mission");
         if (op === "join") {
-          celebrate(sound);
+          celebrate();
           notify("You’re in!");
         }
       }
@@ -733,7 +713,7 @@ function App() {
           demo ? "Demo note delivered to the character" : "Sent anonymously!",
         );
       if (op === "wish") notify("Wishlist saved");
-      if (op === "progress" && r.step === 3) celebrate(sound);
+      if (op === "progress" && r.step === 3) celebrate();
     } catch (e) {
       if (n !== seq.current) return;
       if (
@@ -789,7 +769,7 @@ function App() {
     setTimeout(
       () => {
         if (n !== seq.current) return;
-        celebrate(sound);
+        celebrate();
         go(screen === "draw" ? "mission" : "end");
         P(-1);
       },
@@ -797,9 +777,11 @@ function App() {
     );
   };
   return (
-    <div className={"experience " + screen + (selected >= 0 ? " opening" : "")}>
+    <div
+      className={"experience " + screen + (selected >= 0 ? " opening" : "")}
+    >
       <Film screen={screen} opening={selected >= 0} />
-      <Pill {...{ M, screen, home, sound, S, volume, setVolume }} />
+      <Pill {...{ M, screen, home }} />
       <main>
         <AnimatePresence mode="wait">
           <motion.div
@@ -980,9 +962,9 @@ function App() {
       </main>
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Sign in" ? (
+          {modal === "Create for your team" || modal === "Sign in" ? (
             <Admin
-              initial="signin"
+              initial={modal === "Sign in" ? "signin" : "signup"}
               request={requestJSON}
               day={day}
               future={future}
@@ -1005,21 +987,21 @@ function App() {
             <Friends
               close={() => M("")}
               invite={invite}
-              celebrate={() => celebrate(sound)}
+              celebrate={() => celebrate()}
             />
           ) : modal === "How to play" ? (
             <>
               <p>
                 <b>Organizing?</b>
                 <br />
-                Choose Admin Login, add at least three players and lock the
-                draw. Share each private link with its owner.
+                Choose Create for your team, add at least three players and lock
+                the draw. Share each private link with its owner.
               </p>
               <p>
                 <b>Playing?</b>
                 <br />
                 Enter your code or open your link and tap Open my gift. Your
-                match is final. Reopen it here under How to play.
+                match is final. Return on this browser to view it.
               </p>
               <p>
                 <b>Keep it secret.</b>
@@ -1036,12 +1018,12 @@ function App() {
                   >
                     Try a sample game
                   </ChristmasButton>
-                  {!!saved.length && (
+                  {!offline && (
                     <ChristmasButton
                       kind="plain"
-                      onClick={() => M("Saved match")}
+                      onClick={() => M("Create for your team")}
                     >
-                      Saved exchanges
+                      Create for your team
                     </ChristmasButton>
                   )}
                 </>

@@ -430,7 +430,7 @@ export function Admin({ request, day, future, initial }) {
         {
           {
             loading: "Your team",
-            signin: "Admin Login",
+            signin: "Sign in to Secret Santa",
             signup: "Create your account",
             forgot: "Forgot your password?",
             reset: "Set a new password",
@@ -486,7 +486,7 @@ export function Admin({ request, day, future, initial }) {
               {
                 {
                   signup: "Create your first Secret Santa exchange.",
-                  signin: "Sign in to manage your exchanges.",
+                  signin: "Pick up where you left off.",
                   forgot: "Enter your email to get a reset link.",
                   reset: "Choose a password with at least 8 characters.",
                   link: "We’ll send a link to your existing account.",

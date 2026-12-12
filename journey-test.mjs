@@ -26,8 +26,7 @@ try {
       if (width === 320) await p.screenshot({ path: "/tmp/" + stage + ".png" });
     };
     await p.goto("http://127.0.0.1:3222");
-    await tap("Mute");
-    await tap("Enable sound");
+    assert.equal(await p.locator("audio,nav input,.audioSwap").count(),0);
     await p.getByText("Skip to gift and team options").focus();
     await p.keyboard.press("Enter");
     await p.waitForTimeout(450);
@@ -36,7 +35,7 @@ try {
         .locator("input[name=secret]")
         .evaluate((i) => i === document.activeElement),
     );
-    await tap("Admin Login");
+    await tap("Sign in");
     await p.locator("[name=email]").waitFor();
     await p.keyboard.press("Escape");
     await tap("How to play");

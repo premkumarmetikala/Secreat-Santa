@@ -51,8 +51,7 @@ try {
   await p.waitForFunction(
     () => document.querySelector("canvas").dataset.quality === "1920",
   );
-  await tap("Admin Login");
-  await tap("Create an account");
+  await tap("Create for your team");
   await p.getByText("Continue with Google").waitFor();
   const email = p.locator("[name=email]");
   await p.waitForTimeout(500);

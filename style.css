@@ -2,23 +2,23 @@
 @source "./*.tsx";
 @font-face {
   font-family: F;
-  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2");
+  src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2");
   font-weight: 100 900;
 }
 @font-face {
   font-family: F;
-  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-italic.woff2");
+  src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2");
   font-weight: 100 900;
   font-style: italic;
 }
 @font-face {
   font-family: N;
-  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2");
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2");
   font-weight: 100 900;
 }
 :root {
   font:
-    500 16px/1.5 N,
+    650 16px/1.45 N,
     system-ui;
   color: #f8f3e9;
   background: #092e2c;
@@ -1475,8 +1475,7 @@ nav .flake svg {
   height: 27px;
   stroke-width: 1.6;
 }
-.guide,
-.audioSwap {
+.guide {
   border: 1px solid #ffffff1c;
 }
 .guide {
@@ -1484,23 +1483,6 @@ nav .flake svg {
 }
 .guide svg {
   width: 18px;
-}
-header .audioSwap {
-  display: inline-grid;
-  gap: 0;
-}
-.audioSwap svg {
-  grid-area: 1/1;
-  width: 20px;
-  transition:
-    opacity 0.25s ease-in-out,
-    filter 0.25s ease-in-out,
-    transform 0.25s ease-in-out;
-}
-.audioSwap svg[aria-hidden="true"] {
-  opacity: 0;
-  filter: blur(2px);
-  transform: scale(0.25);
 }
 .journey {
   display: grid;
@@ -1703,7 +1685,6 @@ header nav {
   -webkit-backdrop-filter: blur(14px) saturate(145%) brightness(0.78);
 }
 header nav .flake,
-header nav .audioSwap,
 header nav .guide {
   border: 0;
   border-radius: 999px;
@@ -1727,7 +1708,6 @@ header nav .guide {
   background: #ffffff16;
 }
 header nav .guide:hover,
-header nav .audioSwap:hover,
 header nav .flake:hover {
   background: #ffffff2e;
 }
@@ -2648,93 +2628,4 @@ body :is(button, a, input, textarea, select):focus-visible {
   .organizer .entry .code {
     font-size: 13px;
   }
-}
-.iceTrail {
-  position: fixed;
-  pointer-events: none;
-  z-index: 2147483647;
-  border-radius: 100%;
-  width: 4px;
-  height: 4px;
-}
-.experience header nav input[type="range"] {
-  width: 65px;
-  height: 44px;
-  padding: 0;
-  margin: 0 8px 0 0;
-  accent-color: #fff1cf;
-  cursor: pointer;
-  background: none;
-}
-.experience .storyTitle {
-  font-weight: 540;
-  letter-spacing: -0.052em;
-  line-height: 1.06;
-  font-size: min(6vw, 9svh, 92px);
-}
-.experience .storyTitle em {
-  font-weight: 450;
-  letter-spacing: -0.045em;
-}
-.experience header nav,
-.journey .nextActions .claim,
-.sheet.sheet,
-.experience .card {
-  border: 1px solid #ffffff38;
-  border-top-color: #ffffff87;
-  border-left-color: #ffffff57;
-  background: rgba(24, 21, 21, 0.64);
-  backdrop-filter: blur(22px) saturate(125%);
-  -webkit-backdrop-filter: blur(22px) saturate(125%);
-  box-shadow:
-    inset 0 1px 8px #ffffff0c,
-    inset 0 -1px #fff2;
-}
-.sheet.sheet {
-  background: #171619df;
-}
-.sheet :is(h2, h3),
-.experience .card h2 {
-  font-weight: 580;
-  letter-spacing: -0.035em;
-  line-height: 1.13;
-}
-.nextActions .claim button.lead,
-.organizer .auth .btn:not(.google) {
-  background: #fffaf0;
-  color: #221e1c;
-  box-shadow: none;
-  font-weight: 680;
-}
-.journey .nextActions .claim:focus-within {
-  outline: 2px solid #ffe2a2;
-  outline-offset: 3px;
-}
-.nextActions .under button:first-child {
-  background: #100f106e;
-  border-color: #ffffff40;
-  padding-inline: 22px;
-}
-.nextActions .under button:first-child:hover {
-  background: #ffffff35;
-}
-@media (max-width: 700px) {
-  .experience .journey .storyTitle {
-    font-size: min(10.2vw, 8svh);
-  }
-  .experience header nav input[type="range"] {
-    width: 48px;
-  }
-}
-@media (max-width: 360px) {
-  .nextActions .claim button.lead {
-    padding-inline: 12px;
-  }
-  .nextActions .claim input::placeholder {
-    font-size: 14px;
-  }
-}
-.sheet.teamSheet:has(.account) {
-  border-top-color: #fff6;
-  background-color: #1b1919cb;
 }
