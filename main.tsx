@@ -56,11 +56,13 @@ const day = (d = new Date()) =>
 const future = day(new Date(Date.now() + 7 * 864e5));
 const params = new URLSearchParams(location.hash.slice(1)),
   invite = params.get("code"),
-  offline = document.documentElement.dataset.exchange !== "online";
+  hosted = document.documentElement.dataset.exchange === "vercel",
+  offline = !hosted && document.documentElement.dataset.exchange !== "online";
 let client, ctx: AudioContext;
 let networkHosts: string[] = [];
 class TransportError extends Error {}
 async function requestJSON(path: string, options: RequestInit = {}) {
+  if (hosted) path = path === "/config" ? "/api/config" : "/api/game";
   let res: Response, text: string;
   try {
     res = await fetch(path, {

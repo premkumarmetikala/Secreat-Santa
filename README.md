@@ -1,4 +1,5 @@
 # Secret Santa
+For an online game with Vercel and Supabase, follow [DEPLOY.md](DEPLOY.md). Use the new publishable and secret keys for that deployment.
 ## Navigation
 Scroll through the film or tap Scroll to move to the next scene. When the box opens, choose an action below the final title. In the standalone HTML choose Play with friends for a one-device draw or Start a sample game for the demo. On the server choose Host an exchange, Join an exchange or My games. Select the snowflake to return to the forest.
 
