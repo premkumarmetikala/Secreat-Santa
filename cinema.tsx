@@ -329,7 +329,7 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
                   autoComplete="off"
                   required
                   maxLength={64}
-                  placeholder="Enter your secret code"
+                  placeholder="Enter secret code"
                 />
               </label>
               <button disabled={busy} className="lead">
@@ -337,20 +337,7 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
               </button>
             </form>
             <div className="under">
-              <button onClick={() => M("Create for your team")}>
-                <Users size={16} />
-                Create for your team
-                <ArrowRight size={15} />
-              </button>
-              <span className="returning">
-                Already organizing?{" "}
-                <button onClick={() => M("Sign in")}>Sign in</button>
-              </span>
-              {!!last && (
-                <button onClick={() => M("Saved match")}>
-                  {last > 1 ? "Saved matches" : "My match"}
-                </button>
-              )}
+              <button onClick={() => M("Sign in")}>Admin Login</button>
             </div>
           </>
         )}
@@ -358,7 +345,7 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
     </div>
   );
 }
-export function Pill({ M, screen, home, sound, S }) {
+export function Pill({ M, screen, home, sound, S, volume, setVolume }) {
   const atHome = screen === "home";
   return (
     <header>
@@ -395,6 +382,18 @@ export function Pill({ M, screen, home, sound, S }) {
           <Volume2 aria-hidden={!sound} />
           <VolumeX aria-hidden={sound} />
         </button>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          aria-label="Volume"
+          value={sound ? Math.round(volume * 100) : 0}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            if (v) setVolume(v / 100);
+            S(v > 0);
+          }}
+        />
       </nav>
     </header>
   );

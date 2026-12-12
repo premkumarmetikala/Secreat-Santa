@@ -36,7 +36,7 @@ try {
         .locator("input[name=secret]")
         .evaluate((i) => i === document.activeElement),
     );
-    await tap("Sign in");
+    await tap("Admin Login");
     await p.locator("[name=email]").waitFor();
     await p.keyboard.press("Escape");
     await tap("How to play");

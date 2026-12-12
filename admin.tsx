@@ -15,6 +15,19 @@ import {
   Lock,
   Check,
 } from "lucide-react";
+function messageFor(error) {
+  if (error.code === "over_email_send_rate_limit" || error.status === 429)
+    return "Too many requests. Wait a few minutes before requesting another email.";
+  if (error.code === "email_address_not_authorized")
+    return "Email delivery is restricted by the site’s mail provider. Contact the site owner.";
+  if (/sending .*email/i.test(error.message))
+    return "The email service couldn’t send this message. Try again later or contact the site owner.";
+  if (error.code === "invalid_credentials")
+    return "Email or password didn’t match. Try again or choose Forgot password.";
+  if (error.name === "AuthRetryableFetchError")
+    return "Can’t reach sign-in. Check your connection and try again.";
+  return error.message;
+}
 let adminClient;
 export function Admin({ request, day, future, initial }) {
   const [address, addressTo] = state(""),
@@ -67,7 +80,7 @@ export function Admin({ request, day, future, initial }) {
     try {
       await fn();
     } catch (e) {
-      fail(e.message);
+      fail(messageFor(e));
     } finally {
       wait(false);
     }
@@ -136,9 +149,15 @@ export function Admin({ request, day, future, initial }) {
         location.search === "?admin=1"
       )
         history.replaceState(null, "", location.pathname);
-      if (callback.has("error_description")) {
-        fail("That link expired or was already used. Request a fresh one.");
-        set("signin");
+      if (
+        callback.has("error_description") ||
+        (callback.has("access_token") &&
+          session?.access_token !== callback.get("access_token"))
+      ) {
+        fail(
+          "This link is invalid or expired. Request a new link or sign in again.",
+        );
+        set(recovery ? "forgot" : "signin");
         return;
       }
       if (!session) {
@@ -155,7 +174,7 @@ export function Admin({ request, day, future, initial }) {
       }
       await refresh(true);
     })().catch((e) => {
-      fail(e.message);
+      fail(messageFor(e));
       set("signin");
     });
     return () => {
@@ -180,7 +199,12 @@ export function Admin({ request, day, future, initial }) {
               email,
               options: { shouldCreateUser: false, emailRedirectTo: redirect },
             });
-    if (error) throw error;
+    if (error) {
+      if (error.status === 429) count(60);
+      throw error;
+    }
+    if (mode === "sent")
+      tell("Request accepted. Use the newest link in your inbox.");
     sentFor(which);
     count(60);
     set("sent");
@@ -237,6 +261,13 @@ export function Admin({ request, day, future, initial }) {
           }
           throw error;
         }
+        if (signup && !data.session && data.user?.identities?.length === 0) {
+          switchMode("signin");
+          tell(
+            "If you already registered, sign in or reset your password. Check your inbox for an earlier confirmation link.",
+          );
+          return;
+        }
         if (!data.session) {
           sentFor("signup");
           count(60);
@@ -273,7 +304,7 @@ export function Admin({ request, day, future, initial }) {
             if (!done) view(g);
           })
           .catch((e) => {
-            if (!done) fail(e.message);
+            if (!done) fail(messageFor(e));
           });
     }, 10000);
     return () => {
@@ -399,7 +430,7 @@ export function Admin({ request, day, future, initial }) {
         {
           {
             loading: "Your team",
-            signin: "Sign in to Secret Santa",
+            signin: "Admin Login",
             signup: "Create your account",
             forgot: "Forgot your password?",
             reset: "Set a new password",
@@ -418,10 +449,10 @@ export function Admin({ request, day, future, initial }) {
           <MailCheck size={36} />
           <p role="status">
             {kind === "signup"
-              ? "Confirm your email to finish creating your account."
+              ? "Confirm your email to finish creating your account. Check spam or request another link below."
               : kind === "forgot"
                 ? "If you have an account, you’ll receive a password reset link."
-                : "Use the sign-in link to open your exchanges."}
+                : "Use the sign-in link to open your exchanges. Check spam if you don’t see it."}
           </p>
           <strong>{address.trim()}</strong>
           <button
@@ -455,7 +486,7 @@ export function Admin({ request, day, future, initial }) {
               {
                 {
                   signup: "Create your first Secret Santa exchange.",
-                  signin: "Pick up where you left off.",
+                  signin: "Sign in to manage your exchanges.",
                   forgot: "Enter your email to get a reset link.",
                   reset: "Choose a password with at least 8 characters.",
                   link: "We’ll send a link to your existing account.",

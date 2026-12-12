@@ -23,7 +23,8 @@ try {
   await p.waitForTimeout(550);
   await p.screenshot({ path: "/tmp/end.png" });
   const tap = (name) => click(p, name);
-  await tap("Create for your team");
+  await tap("Admin Login");
+  await tap("Create an account");
   const fill = (key, v) => p.locator("input[name=" + key + "]").fill(v);
   await fill("fullName", "Prem");
   await fill("email", "test@example.org");
@@ -71,7 +72,8 @@ try {
   await guest.evaluate(() =>
     scrollTo(0, document.documentElement.scrollHeight),
   );
-  await click(guest, "My match");
+  await click(guest, "How to play");
+  await click(guest, "Saved exchanges");
   await click(guest, "Snow");
   await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();
   const second = await page(link);

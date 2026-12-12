@@ -1,3 +1,4 @@
+import { audioBus, useWinter } from "./winter";
 import { Admin } from "./admin";
 import { Friends } from "./friends";
 import React, { useEffect, useState as state, useRef } from "react";
@@ -61,7 +62,7 @@ const params = new URLSearchParams(location.hash.slice(1)),
   invite = params.get("code"),
   hosted = document.documentElement.dataset.exchange === "vercel",
   offline = !hosted && document.documentElement.dataset.exchange !== "online";
-let client, ctx: AudioContext;
+let client;
 let networkHosts: string[] = [];
 class TransportError extends Error {}
 async function requestJSON(path: string, options: RequestInit = {}) {
@@ -179,6 +180,7 @@ function celebrate(sound) {
       colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
       zIndex: 100,
     });
+  const ctx = audioBus()?.context;
   if (sound && ctx)
     [523, 659, 784, 1046, 1568].forEach((f, i) => {
       let o = ctx.createOscillator(),
@@ -186,7 +188,7 @@ function celebrate(sound) {
         t = ctx.currentTime + i * 0.1;
       o.frequency.value = f;
       o.connect(g);
-      g.connect(ctx.destination);
+      g.connect(audioBus());
       g.gain.setValueAtTime(0.11, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
       o.start(t);
@@ -216,7 +218,7 @@ function FrostedCard({ children }) {
   );
 }
 function FestiveModal({ title, close, children }) {
-  const organizer = title === "Create for your team" || title === "Sign in";
+  const organizer = title === "Sign in";
   const controls = useDragControls();
   const trigger = useRef(document.activeElement as HTMLElement);
   const closeSheet = () => {
@@ -516,7 +518,8 @@ function App() {
           ? "Sign in"
           : "",
     ),
-    [sound, S] = state(true),
+    [volume, setVolume] = state(Number(localStorage.santaVolume) || 0.48),
+    [sound, S] = state(localStorage.santaSound !== "false"),
     [busy, B] = state(false),
     [toast, T] = state(""),
     [now, N] = state(Date.now()),
@@ -544,6 +547,7 @@ function App() {
     localStorage.games = JSON.stringify(games);
     R(games);
   }
+  useWinter(sound, volume);
   const saved = [
     ...new Set([personal, ...Object.keys(recent).reverse()]),
   ].filter((code) => /^[A-F0-9]{16}$/.test(code));
@@ -793,17 +797,9 @@ function App() {
     );
   };
   return (
-    <div
-      className={"experience " + screen + (selected >= 0 ? " opening" : "")}
-      onPointerDown={() => {
-        if (sound && window.AudioContext) {
-          ctx ??= new AudioContext();
-          ctx.resume();
-        }
-      }}
-    >
+    <div className={"experience " + screen + (selected >= 0 ? " opening" : "")}>
       <Film screen={screen} opening={selected >= 0} />
-      <Pill {...{ M, screen, home, sound, S }} />
+      <Pill {...{ M, screen, home, sound, S, volume, setVolume }} />
       <main>
         <AnimatePresence mode="wait">
           <motion.div
@@ -984,9 +980,9 @@ function App() {
       </main>
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Create for your team" || modal === "Sign in" ? (
+          {modal === "Sign in" ? (
             <Admin
-              initial={modal === "Sign in" ? "signin" : "signup"}
+              initial="signin"
               request={requestJSON}
               day={day}
               future={future}
@@ -1016,14 +1012,14 @@ function App() {
               <p>
                 <b>Organizing?</b>
                 <br />
-                Choose Create for your team, add at least three players and lock
-                the draw. Share each private link with its owner.
+                Choose Admin Login, add at least three players and lock the
+                draw. Share each private link with its owner.
               </p>
               <p>
                 <b>Playing?</b>
                 <br />
                 Enter your code or open your link and tap Open my gift. Your
-                match is final. Return on this browser to view it.
+                match is final. Reopen it here under How to play.
               </p>
               <p>
                 <b>Keep it secret.</b>
@@ -1040,12 +1036,12 @@ function App() {
                   >
                     Try a sample game
                   </ChristmasButton>
-                  {!offline && (
+                  {!!saved.length && (
                     <ChristmasButton
                       kind="plain"
-                      onClick={() => M("Create for your team")}
+                      onClick={() => M("Saved match")}
                     >
-                      Create for your team
+                      Saved exchanges
                     </ChristmasButton>
                   )}
                 </>
