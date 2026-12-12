@@ -21,7 +21,7 @@
 
 ## Private invitations
 
-Enable email/password and anonymous sign-ins. Set Supabase Auth Site URL to your production URL and allow the same URL ending in /?admin=1 for email confirmations. Existing installations can keep the same table. For physical row removal, run `grant delete on public.exchanges to service_role;` if needed. With update-only permissions the delete fallback clears the game body and retains a key and revision.
+Enable email/password and anonymous sign-ins. Set Supabase Auth Site URL to your production origin with a trailing slash and allow that URL for sign-in and reset links. Use the default confirmation URL in email templates. Configure SMTP for delivery to external organizers. In Authentication > Providers > Google, add a Google OAuth web client ID and secret, register the callback URL shown by Supabase in Google Cloud, then enable Google. The Google button appears when the provider is enabled. Authentication emails are separate from the player invitation API. Existing installations can keep the same table. For physical row removal, run `grant delete on public.exchanges to service_role;` if needed. With update-only permissions the delete fallback clears the game body and retains a key and revision.
 
 Set these server-only Vercel production variables and redeploy to enable invitation email.
 

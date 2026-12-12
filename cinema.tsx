@@ -19,7 +19,11 @@ const captions = [
 ];
 function syncTitles(i: number) {
   const story = document.querySelector<HTMLElement>(".journey");
-  if (story) story.dataset.finished = String(i >= 105);
+  if (story) {
+    const done = i >= 105 || (story.dataset.finished === "true" && i >= 99);
+    if (story.dataset.finished !== String(done))
+      story.dataset.finished = String(done);
+  }
 
   document.querySelectorAll<HTMLElement>(".storyTitle").forEach((el, k) => {
     const [a, b, c, d] = captions[k];
@@ -60,13 +64,30 @@ export function Film({ screen, opening }) {
       }
       return cache.get(i);
     };
+    const touch = matchMedia("(pointer: coarse)");
+    let atEnd = false,
+      previousMax = 0,
+      direction = 1;
     const onScroll = () => {
       if (!raf && active && screen === "home")
         raf = requestAnimationFrame(paint);
-      target = clamp(
-        window.scrollY /
-          Math.max(1, document.documentElement.scrollHeight - innerHeight),
-      );
+      const root = document.documentElement;
+      const max = Math.max(1, root.scrollHeight - root.clientHeight);
+      if (
+        atEnd &&
+        screen === "home" &&
+        max !== previousMax &&
+        window.scrollY > 0
+      ) {
+        window.scrollTo({ top: max, behavior: "instant" });
+      }
+      previousMax = max;
+      const remaining = max - window.scrollY;
+      // Hold the closed box through toolbar changes and small overscroll rebounds.
+      atEnd =
+        remaining <=
+        (atEnd ? Math.min(130, max * 0.12) : Math.min(50, max * 0.05));
+      target = atEnd ? 1 : clamp(window.scrollY / max);
     };
     function paint(t: number) {
       raf = 0;
@@ -75,7 +96,9 @@ export function Film({ screen, opening }) {
       if (screen === "home") {
         pos = motionOff
           ? [0, 60, 110][Math.round(target * 2)] / 110
-          : pos + (target - pos) * 0.14;
+          : touch.matches
+            ? target
+            : pos + (target - pos) * 0.22;
         i = Math.round(pos * 110);
       } else if (screen === "lobby") i = 64;
       else if (screen === "draw" || screen === "finale") {
@@ -85,6 +108,7 @@ export function Film({ screen, opening }) {
             ? 144
             : Math.min(144, 110 + Math.floor((t - start) * 0.025));
       } else i = 191;
+      if (i !== last) direction = i < last ? -1 : 1;
       const img = get(i);
       if (i !== last && img?.complete && img.naturalWidth) {
         ctx.drawImage(img, 0, 0, c.width, c.height);
@@ -92,7 +116,11 @@ export function Film({ screen, opening }) {
         c.dataset.frame = String(i);
         if (screen === "home") syncTitles(i);
       }
-      for (let j = 1; j <= 4; j++) get(i + j * (target < pos ? -1 : 1));
+
+      for (let j = 1; j <= 3; j++) {
+        const next = i + j * direction;
+        if (screen !== "home" || next <= 110) get(next);
+      }
       for (const key of cache.keys())
         if (Math.abs(i - key) > 7) cache.delete(key);
       if (
@@ -138,13 +166,42 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
     const frame = Number(document.querySelector("canvas")?.dataset.frame || 0);
     const next = [60, 110].find((n) => n > frame + 3) ?? 110;
     scrollTo({
-      top: ((document.documentElement.scrollHeight - innerHeight) * next) / 110,
+      top:
+        ((document.documentElement.scrollHeight -
+          document.documentElement.clientHeight) *
+          next) /
+        110,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",
     });
   }
 
+  React.useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const panel = document.querySelector<HTMLElement>(".journey");
+    const fit = () => {
+      const typing = document.activeElement?.matches(".claim input");
+      const inset =
+        typing && viewport
+          ? Math.max(
+              0,
+              document.documentElement.clientHeight -
+                viewport.height -
+                viewport.offsetTop,
+            )
+          : 0;
+      panel?.style.setProperty("--keyboard", inset + "px");
+    };
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    document.addEventListener("focusout", fit);
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      document.removeEventListener("focusout", fit);
+    };
+  }, []);
   React.useLayoutEffect(() => {
     syncTitles(Number(document.querySelector("canvas")?.dataset.frame || 0));
   }, []);
@@ -208,7 +265,11 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
               </button>
             </form>
             <div className="under">
-              <button onClick={() => M("Admin access")}>Admin access</button>
+              <button onClick={() => M("Create for your team")}>
+                <Users size={16} />
+                Create for your team
+                <ArrowRight size={15} />
+              </button>
               {last && (
                 <button onClick={() => M("Saved match")}>My match</button>
               )}

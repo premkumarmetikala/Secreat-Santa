@@ -1883,7 +1883,7 @@ header nav button:focus-visible {
 @media (prefers-reduced-motion: no-preference) {
   .experience nav .flake:hover svg,
   .experience nav .flake:focus-visible svg {
-    animation: snow-spin 2.4s linear infinite;
+    animation: snow-spin 1.1s linear infinite;
   }
 }
 .home {
@@ -2057,5 +2057,78 @@ header nav button:focus-visible {
   }
   .claim {
     padding: 3px 3px 3px 16px;
+  }
+}
+html:has(.experience.home) {
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
+}
+.home main {
+  height: auto;
+}
+.journey .nextActions:has(.claim) {
+  bottom: calc(
+    var(--keyboard, 0px) + max(12px, env(safe-area-inset-bottom), 2svh)
+  );
+}
+.nextActions .under {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.nextActions .under button:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  background: #26170e5c;
+  border: 1px solid #fff2;
+  border-radius: 30px;
+  backdrop-filter: blur(15px);
+}
+.organizer .auth button {
+  min-height: 44px;
+  transition: transform 0.16s ease-out;
+}
+.organizer .auth button:active {
+  transform: scale(0.97);
+}
+.organizer .auth input {
+  font-size: 16px;
+}
+.auth .google {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff10;
+  border: 1px solid #fff3;
+  border-radius: 24px;
+  color: white;
+  min-height: 48px;
+}
+.auth .divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fffb;
+  font-size: 14px;
+}
+.auth .divider:before,
+.auth .divider:after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #fff2;
+}
+.auth .links {
+  display: flex;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .organizer .auth button:active {
+    transform: none;
   }
 }

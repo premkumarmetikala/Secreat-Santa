@@ -23,7 +23,7 @@ try {
   await p.waitForTimeout(550);
   await p.screenshot({ path: "/tmp/end.png" });
   const tap = (name) => click(p, name);
-  await tap("Admin access");
+  await tap("Create for your team");
   await tap("Create an admin account");
   const fill = (key, v) => p.locator("input[name=" + key + "]").fill(v);
   await fill("company", "Office");

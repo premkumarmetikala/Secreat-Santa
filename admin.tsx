@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 let adminClient;
 export function Admin({ request, day, future }) {
+  const [google, enableGoogle] = state(false);
   const [mode, set] = state("loading"),
     [busy, wait] = state(false),
     [error, fail] = state(""),
@@ -67,24 +68,49 @@ export function Admin({ request, day, future }) {
       if (!live) return;
       local.current = !c.url;
       network(c.lan?.[0] || "");
-      if (c.url)
+      const callback = new URLSearchParams(location.hash.slice(1));
+      const recovery = callback.get("type") === "recovery";
+      if (c.url) {
+        fetch(c.url + "/auth/v1/settings", { headers: { apikey: c.pub } })
+          .then((r) => r.json())
+          .then((s) => {
+            if (live) enableGoogle(!!s.external?.google);
+          })
+          .catch(() => {});
         adminClient ??= createClient(c.url, c.pub, {
           auth: {
             storageKey: "santa-organizer",
-            detectSessionInUrl: location.search === "?admin=1",
+            detectSessionInUrl: true,
           },
         });
+      }
       const session = local.current
         ? localStorage.adminToken
         : (await adminClient.auth.getSession()).data.session;
+      if (!live) return;
+      if (
+        callback.has("access_token") ||
+        callback.has("error_description") ||
+        location.search === "?admin=1"
+      )
+        history.replaceState(null, "", location.pathname);
+      if (callback.has("error_description")) {
+        fail("That link expired or was already used. Request a fresh one.");
+        set("link");
+        return;
+      }
       if (!session) {
-        set("signin");
+        set(local.current ? "signin" : "link");
         return;
       }
       org(
         session.user?.user_metadata?.company || localStorage.adminCompany || "",
       );
       identify(session.user?.email || "");
+      if (recovery && session.access_token === callback.get("access_token")) {
+        set("reset");
+        return;
+      }
       await refresh();
     })().catch((e) => {
       fail(e.message);
@@ -107,20 +133,41 @@ export function Admin({ request, day, future }) {
         localStorage.adminCompany = r.company;
         org(r.company);
       } else {
-        const { data, error } =
-          mode === "signup"
-            ? await adminClient.auth.signUp({
-                email: a.email,
-                password: a.password,
-                options: {
-                  data: { company: a.company },
-                  emailRedirectTo: location.origin + "/?admin=1",
-                },
-              })
-            : await adminClient.auth.signInWithPassword({
-                email: a.email,
-                password: a.password,
-              });
+        if (mode === "link" || mode === "forgot") {
+          const { error } =
+            mode === "forgot"
+              ? await adminClient.auth.resetPasswordForEmail(a.email, {
+                  redirectTo: location.origin + "/",
+                })
+              : await adminClient.auth.signInWithOtp({
+                  email: a.email,
+                  options: {
+                    shouldCreateUser: true,
+                    emailRedirectTo: location.origin + "/",
+                  },
+                });
+          if (error) throw error;
+          tell(
+            mode === "forgot"
+              ? "Check your inbox for a password reset link."
+              : "Open the link in your email to continue. Your account will be ready when you confirm.",
+          );
+          set("sent");
+          return;
+        }
+        if (mode === "reset") {
+          const { error } = await adminClient.auth.updateUser({
+            password: a.password,
+          });
+          if (error) throw error;
+          tell("Password updated.");
+          await refresh();
+          return;
+        }
+        const { data, error } = await adminClient.auth.signInWithPassword({
+          email: a.email,
+          password: a.password,
+        });
         if (error) throw error;
         if (!data.session) {
           set("signin");
@@ -132,6 +179,11 @@ export function Admin({ request, day, future }) {
       identify(a.email);
       await refresh();
     });
+  }
+  function switchMode(next: string) {
+    set(next);
+    fail("");
+    tell("");
   }
   function load(g) {
     view(g);
@@ -239,51 +291,139 @@ export function Admin({ request, day, future }) {
   return (
     <section className="organizer">
       {mode === "loading" ? (
-        <p>Opening admin access…</p>
-      ) : ["signin", "signup"].includes(mode) ? (
-        <form onSubmit={login}>
+        <p>Opening your workspace…</p>
+      ) : mode === "sent" ? (
+        <button onClick={() => switchMode("link")}>Back to sign in</button>
+      ) : ["signin", "signup", "forgot", "reset", "link"].includes(mode) ? (
+        <form className="auth" onSubmit={login}>
+          {google && ["link", "signin"].includes(mode) && (
+            <>
+              <button
+                className="google"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  task(async () => {
+                    const { error } = await adminClient.auth.signInWithOAuth({
+                      provider: "google",
+                      options: { redirectTo: location.origin + "/" },
+                    });
+                    if (error) throw error;
+                  })
+                }
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.54H2.15v2.84A11 11 0 0 0 12 23Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.3 9.14 5.37 12 5.37Z"
+                  />
+                </svg>
+                Continue with Google
+              </button>
+              <span className="divider">or</span>
+            </>
+          )}
           {mode === "signup" && (
             <label>
               Company name
+              <input name="company" maxLength={60} required />
+            </label>
+          )}
+          {mode !== "reset" && (
+            <label>
+              Email
               <input
-                name="company"
-                maxLength={60}
-                placeholder="Company or group"
+                name="email"
+                type="email"
+                placeholder="you@company.com"
+                autoComplete="email"
                 required
               />
             </label>
           )}
-          <label>
-            Email
-            <input type="email" name="email" autoComplete="email" required />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              minLength={8}
-              autoComplete={
-                mode === "signup" ? "new-password" : "current-password"
-              }
-              required
-            />
-          </label>
+          {["signin", "signup", "reset"].includes(mode) && (
+            <label>
+              {mode === "reset" ? "New password" : "Password"}
+              <input
+                type="password"
+                name="password"
+                minLength={mode === "signin" ? 1 : 8}
+                autoComplete={
+                  mode === "signin" ? "current-password" : "new-password"
+                }
+                required
+              />
+            </label>
+          )}
           <button className="btn" disabled={busy}>
-            {mode === "signup" ? "Create account" : "Sign in"}
+            {
+              {
+                link: "Email me a sign-in link",
+                forgot: "Send reset link",
+                reset: "Save new password",
+                signup: "Create account",
+                signin: "Sign in",
+              }[mode]
+            }
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              set(mode === "signup" ? "signin" : "signup");
-              fail("");
-              tell("");
-            }}
-          >
-            {mode === "signup"
-              ? "Already registered? Sign in"
-              : "Create an admin account"}
-          </button>
+          <div className="links">
+            {local.current ? (
+              <button
+                type="button"
+                onClick={() =>
+                  switchMode(mode === "signup" ? "signin" : "signup")
+                }
+              >
+                {mode === "signup"
+                  ? "Already registered? Sign in"
+                  : "Create an admin account"}
+              </button>
+            ) : (
+              <>
+                {mode === "signin" && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => switchMode("forgot")}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+                {mode !== "reset" && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      switchMode(mode === "link" ? "signin" : "link")
+                    }
+                  >
+                    {mode === "link"
+                      ? "Use a password"
+                      : mode === "forgot"
+                        ? "Back to sign in"
+                        : "Use an email link"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
           {local.current && (
             <small>Local server account. Use a unique password.</small>
           )}
@@ -300,7 +440,7 @@ export function Admin({ request, day, future }) {
                     await post({ op: "logout" });
                     delete localStorage.adminToken;
                   } else await adminClient.auth.signOut({ scope: "local" });
-                  set("signin");
+                  switchMode(local.current ? "signin" : "link");
                 })
               }
             >

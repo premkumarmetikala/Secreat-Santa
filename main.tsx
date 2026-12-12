@@ -444,9 +444,12 @@ function App() {
         ? offline
           ? "Play with friends"
           : "Join an exchange"
-        : (location.hash === "#admin" || location.search === "?admin=1") &&
+        : (params.has("access_token") ||
+              params.has("error_description") ||
+              location.hash === "#admin" ||
+              location.search === "?admin=1") &&
             !offline
-          ? "Admin access"
+          ? "Create for your team"
           : "",
     ),
     [sound, S] = state(true),
@@ -847,7 +850,7 @@ function App() {
       </main>
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Admin access" ? (
+          {modal === "Create for your team" ? (
             <Admin request={requestJSON} day={day} future={future} />
           ) : modal === "Saved match" ? (
             <>
@@ -869,8 +872,8 @@ function App() {
               <p>
                 <b>Organizing?</b>
                 <br />
-                Choose Admin access, add at least three players and lock the
-                draw. Share each private link with its owner.
+                Choose Create for your team, add at least three players and lock
+                the draw. Share each private link with its owner.
               </p>
               <p>
                 <b>Playing?</b>
@@ -896,9 +899,9 @@ function App() {
                   {!offline && (
                     <ChristmasButton
                       kind="plain"
-                      onClick={() => M("Admin access")}
+                      onClick={() => M("Create for your team")}
                     >
-                      Admin access
+                      Create for your team
                     </ChristmasButton>
                   )}
                 </>
