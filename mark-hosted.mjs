@@ -11,11 +11,38 @@ if (
   html.includes(process.env.SUPABASE_SERVICE_KEY)
 )
   throw Error("Private key marker in client");
-// Fetch the opening frames while the offline-compatible app bundle streams.
+
+// The offline HTML carries the entire preview film. On Vercel, keep only
+// native-resolution keyframes inline so the page can start before all 192 load.
+const offline = readFileSync("film.bin", "utf8");
+if (!html.includes(offline)) throw Error("Could not locate the embedded film");
+const frames = [];
+for (let section = 0; section < 24; section++) {
+  const pack = readFileSync("dist/film/hd-" + section + ".bin");
+  let offset = 0;
+  for (let frame = 0; frame < 8; frame++) {
+    const end = offset + 8 + pack.readUInt32LE(offset + 4);
+    if (
+      pack.toString("ascii", offset, offset + 4) !== "RIFF" ||
+      end > pack.length
+    )
+      throw Error("Invalid film section " + section);
+    const i = frames.length;
+    frames.push(
+      i % 8 === 0 || [60, 110, 144, 191].includes(i)
+        ? pack.toString("base64", offset, end)
+        : "",
+    );
+    offset = end;
+  }
+  if (offset !== pack.length) throw Error("Unexpected frame count");
+}
 writeFileSync(
   path,
-  html.replace(
-    /<html[^>]*>/,
-    '$&<link rel="preload" href="/film/hd-0.bin" as="fetch" crossorigin="anonymous">',
-  ),
+  html
+    .replace(offline, frames.join("\n"))
+    .replace(
+      /<html[^>]*>/,
+      '$&<link rel="preload" href="/film/hd-0.bin" as="fetch" crossorigin="anonymous">',
+    ),
 );

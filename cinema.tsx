@@ -41,6 +41,17 @@ function syncTitles(i: number) {
 // @ts-ignore Vite embeds the WebP sequence for offline playback.
 import film from "./film.bin?raw";
 const frames: string[] = film.trim().split("\n");
+// A cold connection can still show the nearest available scene. Do not
+// cross the closed-box boundary on the home screen.
+const previews = frames.map((_, i) => {
+  if (frames[i]) return i;
+  for (let distance = 1; distance < frames.length; distance++) {
+    if (frames[i - distance]) return i - distance;
+    if (frames[i + distance] && (i > 110 || i + distance <= 110))
+      return i + distance;
+  }
+  return 0;
+});
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export function Film({ screen, opening }) {
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -83,6 +94,7 @@ export function Film({ screen, opening }) {
         }
       }
       if (!preview) return;
+      i = previews[i];
       if (!cache.has(i)) {
         const img = new Image();
         img.decoding = "async";
@@ -140,10 +152,13 @@ export function Film({ screen, opening }) {
       } else i = 191;
       if (i !== last) direction = i < last ? -1 : 1;
       const img = get(i, true);
-      if (img !== drawn && img?.complete && img.naturalWidth) {
-        drawn = img;
-        c.dataset.quality = String(img.naturalWidth);
-        ctx.drawImage(img, 0, 0, c.width, c.height);
+      if ((img !== drawn || i !== last) && img?.complete && img.naturalWidth) {
+        if (img !== drawn) {
+          drawn = img;
+          c.dataset.quality = String(img.naturalWidth);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+        }
+        c.dataset.sourceFrame = String(img === sharp.get(i) ? i : previews[i]);
         last = i;
         c.dataset.frame = String(i);
         if (screen === "home") syncTitles(i);
