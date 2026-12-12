@@ -214,7 +214,7 @@ export function Film({ screen, opening }) {
   );
 }
 
-export function Journey({ offline, M, startDemo, claim, busy, last }) {
+export function Journey({ offline, M, startDemo, claim, busy }) {
   function advance() {
     const frame = Number(document.querySelector("canvas")?.dataset.frame || 0);
     const next = [60, 110].find((n) => n > frame + 3) ?? 110;
@@ -327,7 +327,7 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
                   autoComplete="off"
                   required
                   maxLength={64}
-                  placeholder="Enter your secret code"
+                  placeholder="Enter secret code"
                 />
               </label>
               <button disabled={busy} className="lead">
@@ -335,20 +335,7 @@ export function Journey({ offline, M, startDemo, claim, busy, last }) {
               </button>
             </form>
             <div className="under">
-              <button onClick={() => M("Create for your team")}>
-                <Users size={16} />
-                Create for your team
-                <ArrowRight size={15} />
-              </button>
-              <span className="returning">
-                Already organizing?{" "}
-                <button onClick={() => M("Sign in")}>Sign in</button>
-              </span>
-              {!!last && (
-                <button onClick={() => M("Saved match")}>
-                  {last > 1 ? "Saved matches" : "My match"}
-                </button>
-              )}
+              <button onClick={() => M("Sign in")}>Admin Login</button>
             </div>
           </>
         )}

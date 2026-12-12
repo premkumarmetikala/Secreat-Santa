@@ -1913,6 +1913,7 @@ header nav button:focus-visible {
   color: #f9efe3c9;
 }
 .claim input:focus {
+  box-shadow: none;
   outline: none;
 }
 .claim:focus-within {
@@ -2451,7 +2452,7 @@ html:has(.experience.home) {
   transform: none;
   top: 96px;
 }
-body :is(button, a, input, textarea, select):focus-visible {
+body :is(button, a, input:where(:not(.claim input)), textarea, select):focus-visible {
   outline: 3px solid var(--tint);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px #201510;

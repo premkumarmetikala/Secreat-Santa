@@ -26,7 +26,7 @@ try {
       if (width === 320) await p.screenshot({ path: "/tmp/" + stage + ".png" });
     };
     await p.goto("http://127.0.0.1:3222");
-    assert.equal(await p.locator("audio,nav input,.audioSwap").count(),0);
+    assert.equal(await p.locator("audio,nav input,.audioSwap").count(), 0);
     await p.getByText("Skip to gift and team options").focus();
     await p.keyboard.press("Enter");
     await p.waitForTimeout(450);
@@ -35,7 +35,17 @@ try {
         .locator("input[name=secret]")
         .evaluate((i) => i === document.activeElement),
     );
-    await tap("Sign in");
+    const field = p.locator("input[name=secret]");
+    assert.equal(
+      await field.evaluate((i) => getComputedStyle(i).boxShadow),
+      "none",
+    );
+    assert.equal(
+      await field.evaluate((i) => getComputedStyle(i).outlineStyle),
+      "none",
+    );
+    await p.screenshot({ path: "/tmp/focus-" + width + ".png" });
+    await tap("Admin Login");
     await p.locator("[name=email]").waitFor();
     await p.keyboard.press("Escape");
     await tap("How to play");

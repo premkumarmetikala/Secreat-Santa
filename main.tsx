@@ -201,7 +201,7 @@ function FrostedCard({ children }) {
   );
 }
 function FestiveModal({ title, close, children }) {
-  const organizer = title === "Create for your team" || title === "Sign in";
+  const organizer = title === "Sign in";
   const controls = useDragControls();
   const trigger = useRef(document.activeElement as HTMLElement);
   const closeSheet = () => {
@@ -777,9 +777,7 @@ function App() {
     );
   };
   return (
-    <div
-      className={"experience " + screen + (selected >= 0 ? " opening" : "")}
-    >
+    <div className={"experience " + screen + (selected >= 0 ? " opening" : "")}>
       <Film screen={screen} opening={selected >= 0} />
       <Pill {...{ M, screen, home }} />
       <main>
@@ -810,9 +808,7 @@ function App() {
             transition={{ duration: reduced ? 0 : 0.18 }}
           >
             {screen === "home" ? (
-              <Journey
-                {...{ offline, M, startDemo, claim, busy, last: saved.length }}
-              />
+              <Journey {...{ offline, M, startDemo, claim, busy }} />
             ) : (
               <>
                 <button
@@ -962,9 +958,9 @@ function App() {
       </main>
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Create for your team" || modal === "Sign in" ? (
+          {modal === "Sign in" ? (
             <Admin
-              initial={modal === "Sign in" ? "signin" : "signup"}
+              initial="signin"
               request={requestJSON}
               day={day}
               future={future}
@@ -994,14 +990,14 @@ function App() {
               <p>
                 <b>Organizing?</b>
                 <br />
-                Choose Create for your team, add at least three players and lock
-                the draw. Share each private link with its owner.
+                Choose Admin Login, add at least three players and lock the
+                draw. Share each private link with its owner.
               </p>
               <p>
                 <b>Playing?</b>
                 <br />
                 Enter your code or open your link and tap Open my gift. Your
-                match is final. Return on this browser to view it.
+                match is final. Reopen it here under Saved exchanges.
               </p>
               <p>
                 <b>Keep it secret.</b>
@@ -1018,12 +1014,12 @@ function App() {
                   >
                     Try a sample game
                   </ChristmasButton>
-                  {!offline && (
+                  {!!saved.length && (
                     <ChristmasButton
                       kind="plain"
-                      onClick={() => M("Create for your team")}
+                      onClick={() => M("Saved match")}
                     >
-                      Create for your team
+                      Saved exchanges
                     </ChristmasButton>
                   )}
                 </>
