@@ -3,8 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 export function settings() {
   const {
     SUPABASE_URL: url,
-    SUPABASE_PUBLIC_KEY: pub,
-    SUPABASE_SERVICE_KEY: key,
+    SUPABASE_PUBLISHABLE_KEY: pub = process.env.SUPABASE_PUBLIC_KEY,
+    SUPABASE_SECRET_KEY: key = process.env.SUPABASE_SERVICE_KEY,
   } = process.env;
   if (
     !url ||
