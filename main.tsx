@@ -1,3 +1,4 @@
+import { Friends } from "./friends";
 import React, { useEffect, useState as state, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -57,6 +58,7 @@ const params = new URLSearchParams(location.hash.slice(1)),
   invite = params.get("code"),
   offline = document.documentElement.dataset.exchange !== "online";
 let client, ctx: AudioContext;
+let networkHosts: string[] = [];
 class TransportError extends Error {}
 async function requestJSON(path: string, options: RequestInit = {}) {
   let res: Response, text: string;
@@ -98,13 +100,21 @@ async function auth() {
       "Open the included server version to play with friends. The demo works here.",
     );
   if (client === undefined) {
-    const { url, pub, mode } = await requestJSON("/config").catch((error) => {
-      if (error instanceof TransportError) return requestJSON("/config");
-      throw error;
-    });
+    const { url, pub, mode, lan } = await requestJSON("/config").catch(
+      (error) => {
+        if (error instanceof TransportError) return requestJSON("/config");
+        throw error;
+      },
+    );
     if (mode !== "sqlite" && !(mode === "supabase" && url && pub))
       throw new TransportError(
         "The game server is not configured. Please try again.",
+      );
+    if (Array.isArray(lan))
+      networkHosts = lan.filter(
+        (x) =>
+          typeof x === "string" &&
+          /^http:\/\/([0-9]+\.){3}[0-9]+:[0-9]+$/.test(x),
       );
     client = url ? createClient(url, pub) : null;
   }
@@ -263,7 +273,11 @@ function GiftProgressTracker({ step, save }) {
   );
 }
 function InviteCodeCard({ g, notify }) {
-  const link = location.origin + location.pathname + "#code=" + g.code;
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
+    location.hostname,
+  );
+  const [host, choose] = state(loopback ? networkHosts[0] : location.origin);
+  const link = host + location.pathname + "#code=" + g.code;
   async function copy(s) {
     try {
       await navigator.clipboard.writeText(s);
@@ -277,45 +291,82 @@ function InviteCodeCard({ g, notify }) {
       <button onClick={() => copy(g.code)}>
         {g.code} <Copy size={16} />
       </button>
-      <button
-        onClick={() =>
-          navigator.share
-            ? navigator.share({ title: g.title, url: link }).catch(() => {})
-            : copy(link)
-        }
-      >
-        <Share2 size={17} /> Share link
-      </button>
-      {g.pending.map((p) => {
-        let url =
-          link + "&ticket=" + p.ticket + "&name=" + encodeURIComponent(p.name);
-        return (
-          <div key={p.name} className="row">
-            <span>{p.name} · Pending</span>
-            <a
-              aria-label={"Email " + p.name}
-              href={
-                "mailto:" +
-                encodeURIComponent(p.email) +
-                "?subject=" +
-                encodeURIComponent(g.title) +
-                "&body=" +
-                encodeURIComponent(
-                  "Join my Secret Santa, " +
-                    p.name +
-                    "! Open your personal link privately: " +
-                    url,
-                )
+      {host ? (
+        <button
+          onClick={async () => {
+            if (navigator.share) {
+              try {
+                await navigator.share({ title: g.title, url: link });
+                return;
+              } catch (e) {
+                if (e.name === "AbortError") return;
               }
+            }
+            await copy(link);
+          }}
+        >
+          <Share2 size={17} />
+          {loopback ? "Share Wi-Fi invite" : "Share link"}
+        </button>
+      ) : (
+        <p>Connect to Wi-Fi and reload to share with other devices.</p>
+      )}
+      {loopback && host && (
+        <div className="wifiInfo">
+          {networkHosts.length > 1 && (
+            <select
+              aria-label="Network address"
+              value={host}
+              onChange={(e) => choose(e.target.value)}
             >
-              <Mail />
-            </a>
-            <button aria-label="Copy personal link" onClick={() => copy(url)}>
-              <Copy />
-            </button>
-          </div>
-        );
-      })}
+              {networkHosts.map((url) => (
+                <option key={url}>{url}</option>
+              ))}
+            </select>
+          )}
+          <small>
+            Keep this server running. Friends must use the same trusted Wi-Fi.
+          </small>
+          <button onClick={() => copy(link)}>
+            Copy invite link <Copy size={15} />
+          </button>
+        </div>
+      )}
+      {host &&
+        g.pending.map((p) => {
+          let url =
+            link +
+            "&ticket=" +
+            p.ticket +
+            "&name=" +
+            encodeURIComponent(p.name);
+          return (
+            <div key={p.name} className="row">
+              <span>{p.name} · Pending</span>
+              <a
+                aria-label={"Email " + p.name}
+                href={
+                  "mailto:" +
+                  encodeURIComponent(p.email) +
+                  "?subject=" +
+                  encodeURIComponent(g.title) +
+                  "&body=" +
+                  encodeURIComponent(
+                    "Join my Secret Santa, " +
+                      p.name +
+                      "! Open your personal link privately: " +
+                      url,
+                  )
+                }
+              >
+                <Mail />
+              </a>
+              <button aria-label="Copy personal link" onClick={() => copy(url)}>
+                <Copy />
+              </button>
+            </div>
+          );
+        })}
     </div>
   );
 }
@@ -714,12 +765,11 @@ function App() {
       {modal && (
         <FestiveModal title={modal} close={() => M("")}>
           {modal === "Play with friends" ? (
-            <p>
-              Download SecretSanta-Nocturne.zip, unzip it, and run{" "}
-              <b>node server.mjs</b> in that folder with Node 24. Open
-              http://localhost:3000 to create or join a real game. For remote
-              players, use a shared HTTPS host.
-            </p>
+            <Friends
+              close={() => M("")}
+              invite={invite}
+              celebrate={() => celebrate(sound)}
+            />
           ) : modal === "How to play" ? (
             <>
               <p>

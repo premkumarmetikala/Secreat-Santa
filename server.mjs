@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:http";
 import { randomInt, randomBytes, createHash } from "node:crypto";
@@ -182,6 +183,19 @@ async function run(a, id) {
     recipient: to && { name: to.name, wish: to.wish },
   };
 }
+function adapters() {
+  if (process.env.LAN_IP)
+    return {
+      manual: [
+        { address: process.env.LAN_IP, family: "IPv4", internal: false },
+      ],
+    };
+  try {
+    return networkInterfaces();
+  } catch {
+    return {};
+  }
+}
 const rates = new Map();
 setInterval(() => rates.clear(), 60000).unref();
 export const markServer = (html) =>
@@ -194,10 +208,37 @@ export async function handleGame(req, res) {
     res.statusCode = 204;
     return res.end();
   }
-  if (req.url === "/config")
+  if (req.url === "/config") {
+    const local =
+      ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+        req.socket.remoteAddress,
+      ) &&
+      /^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(
+        req.headers.host || "",
+      );
+    const lan =
+      local && !req.headers["x-forwarded-for"]
+        ? Object.entries(adapters())
+            .sort(
+              ([a], [b]) =>
+                Number(!/^en|^wl/.test(a)) - Number(!/^en|^wl/.test(b)),
+            )
+            .flatMap(([, items]) => items || [])
+            .filter(
+              (i) =>
+                !i.internal &&
+                i.family === "IPv4" &&
+                /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(
+                  i.address,
+                ),
+            )
+            .map((i) => "http://" + i.address + ":" + req.socket.localPort)
+        : [];
+
     return res.end(
-      JSON.stringify({ mode: cloud ? "supabase" : "sqlite", url, pub }),
+      JSON.stringify({ mode: cloud ? "supabase" : "sqlite", url, pub, lan }),
     );
+  }
   try {
     check(req.method === "POST", "Use a POST request");
     const ip = req.socket.remoteAddress;

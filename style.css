@@ -1827,3 +1827,51 @@ header nav button:focus-visible {
     min-height: 44px;
   }
 }
+.friends:not(form) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.friends h3 {
+  font: 500 36px/1.1 F;
+  overflow-wrap: anywhere;
+  color: var(--gold);
+}
+.friends a {
+  text-decoration: underline;
+  color: var(--gold);
+}
+.friends textarea {
+  height: 86px;
+}
+.friends p,
+.friends small {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.friends button,
+.wifiInfo button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.friends .btn.plain {
+  background: none;
+  box-shadow: none;
+  border: none;
+  color: #ffe2ad;
+}
+.friends .btn svg {
+  width: 18px;
+}
+.wifiInfo {
+  width: 100%;
+  text-align: center;
+}
+.wifiInfo button {
+  margin: auto;
+  color: #ffdfa1;
+}
