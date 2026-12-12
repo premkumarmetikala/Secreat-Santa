@@ -1,0 +1,953 @@
+import React, { useEffect, useState as state, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  motion,
+  MotionConfig,
+  AnimatePresence,
+  useReducedMotion,
+} from "framer-motion";
+import * as Dialog from "@radix-ui/react-dialog";
+import {
+  Gift,
+  Plus,
+  Ticket,
+  Volume2,
+  VolumeX,
+  CircleHelp,
+  Play,
+  ChevronRight,
+  Check,
+  X,
+  Copy,
+  Mail,
+  Lock,
+  ArrowLeft,
+  Sparkles,
+  CalendarDays,
+  Users,
+  Heart,
+  Eye,
+  EyeOff,
+  Share2,
+} from "lucide-react";
+import { Button } from "./button";
+import { Film, Journey, Pill } from "./cinema";
+import { Snowflake, ArrowRight } from "lucide-react";
+import confetti from "canvas-confetti";
+import { createClient } from "@supabase/supabase-js";
+import "./style.css";
+type Invite = { name: string; email: string; ticket?: string };
+type Game = {
+  title: string;
+  code: string;
+  budget: string;
+  date: string;
+  players: string[];
+  pending: Invite[];
+  i: number;
+  wish?: string;
+  messages: string[];
+  step: number;
+  recipient?: { name: string; wish?: string };
+};
+const day = (d = new Date()) =>
+  new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const future = day(new Date(Date.now() + 7 * 864e5));
+const params = new URLSearchParams(location.hash.slice(1)),
+  invite = params.get("code"),
+  offline = document.documentElement.dataset.exchange !== "online";
+let client, ctx: AudioContext;
+class TransportError extends Error {}
+async function requestJSON(path: string, options: RequestInit = {}) {
+  let res: Response, text: string;
+  try {
+    res = await fetch(path, {
+      ...options,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    text = await res.text();
+  } catch {
+    throw new TransportError(
+      "Can’t reach the game server. Check your connection and try again.",
+    );
+  }
+  let result;
+  try {
+    result = JSON.parse(text);
+  } catch {
+    throw new TransportError(
+      "The game server didn’t respond correctly. Please try again.",
+    );
+  }
+  if (!result || typeof result !== "object" || Array.isArray(result))
+    throw new TransportError(
+      "The game server returned an incomplete response. Please try again.",
+    );
+  if (!res.ok || result.error)
+    throw Error(
+      typeof result.error === "string"
+        ? result.error
+        : "Couldn’t save your changes. Please try again.",
+    );
+  return result;
+}
+async function auth() {
+  if (offline)
+    throw Error(
+      "Open the included server version to play with friends. The demo works here.",
+    );
+  if (client === undefined) {
+    const { url, pub, mode } = await requestJSON("/config").catch((error) => {
+      if (error instanceof TransportError) return requestJSON("/config");
+      throw error;
+    });
+    if (mode !== "sqlite" && !(mode === "supabase" && url && pub))
+      throw new TransportError(
+        "The game server is not configured. Please try again.",
+      );
+    client = url ? createClient(url, pub) : null;
+  }
+  if (client) {
+    const session =
+      (await client.auth.getSession()).data.session ||
+      (await client.auth.signInAnonymously()).data.session;
+    if (!session) throw Error("Anonymous sign-in unavailable");
+    return session.access_token;
+  }
+  return (
+    localStorage.keySanta ??
+    (localStorage.keySanta = Array.from(
+      crypto.getRandomValues(new Uint8Array(32)),
+      (b) => b.toString(16).padStart(2, "0"),
+    ).join(""))
+  );
+}
+async function api(a): Promise<Game> {
+  const authorization = "Bearer " + (await auth());
+  const send = async () => {
+    const r = await requestJSON("/api", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: authorization,
+      },
+      body: JSON.stringify(a),
+    });
+    if (
+      !r.code ||
+      !Array.isArray(r.players) ||
+      !Array.isArray(r.pending) ||
+      !Array.isArray(r.messages) ||
+      !Number.isInteger(r.i) ||
+      !r.players[r.i]
+    )
+      throw new TransportError("Missing exchange details. Please try again.");
+    return r;
+  };
+  try {
+    return await send();
+  } catch (e) {
+    if (!(e instanceof TransportError) || !["read", "create"].includes(a.op))
+      throw e;
+    return send();
+  }
+}
+function celebrate(sound) {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    confetti({
+      particleCount: 145,
+      spread: 108,
+      origin: { y: 0.59 },
+      colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
+      zIndex: 100,
+    });
+  if (sound && ctx)
+    [523, 659, 784, 1046, 1568].forEach((f, i) => {
+      let o = ctx.createOscillator(),
+        g = ctx.createGain(),
+        t = ctx.currentTime + i * 0.1;
+      o.frequency.value = f;
+      o.connect(g);
+      g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      o.start(t);
+      o.stop(t + 1.4);
+    });
+}
+function ChristmasButton({
+  children,
+  kind = "",
+  ...props
+}: React.ComponentProps<typeof Button> & { kind?: string }) {
+  return (
+    <Button variant="ghost" className={"btn " + kind} {...props}>
+      {children}
+    </Button>
+  );
+}
+function FrostedCard({ children }) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="card"
+    >
+      {children}
+    </motion.section>
+  );
+}
+function FestiveModal({ title, close, children }) {
+  return (
+    <Dialog.Root open onOpenChange={(v) => !v && close()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="shade" />
+        <Dialog.Content className="sheet" aria-describedby={undefined}>
+          <Dialog.Title>{title}</Dialog.Title>
+          <Dialog.Close className="round close" aria-label="Close">
+            <X />
+          </Dialog.Close>
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+function ParticipantAvatar({ name, i, you }) {
+  return (
+    <div className="avatar">
+      <div style={{ animationDelay: -i * 0.4 + "s" }}>
+        {name.slice(0, 1).toUpperCase()}
+        <b>✓</b>
+      </div>
+      {name}
+      {you ? " (you)" : ""}
+      <small>{!i ? "Host · " : ""}Ready</small>
+    </div>
+  );
+}
+function CountdownTimer({ date, now }) {
+  let n = Math.max(0, +new Date(date + "T00:00") - now);
+  return (
+    <div className="timer">
+      {n
+        ? [86400, 3600, 60, 1].map((d, i) => (
+            <div key={d}>
+              {String(
+                Math.floor(n / 1000 / d) % (i ? (i === 1 ? 24 : 60) : Infinity),
+              ).padStart(2, "0")}
+              <small>{["Days", "Hours", "Min", "Sec"][i]}</small>
+            </div>
+          ))
+        : "Exchange day is here!"}
+    </div>
+  );
+}
+function GiftProgressTracker({ step, save }) {
+  return (
+    <div className="track">
+      {["Purchased", "Wrapped", "Ready"].map((s, i) => (
+        <button
+          key={s}
+          aria-pressed={i < step}
+          onClick={() => save(step === i + 1 ? i : i + 1)}
+        >
+          <motion.b animate={{ scale: i < step ? [0.8, 1.2, 1] : 1 }}>
+            {i < step ? <Check size={17} /> : i + 1}
+          </motion.b>
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+}
+function InviteCodeCard({ g, notify }) {
+  const link = location.origin + location.pathname + "#code=" + g.code;
+  async function copy(s) {
+    try {
+      await navigator.clipboard.writeText(s);
+      notify("Copied!");
+    } catch {
+      prompt("Copy this invitation", s);
+    }
+  }
+  return (
+    <div className="invite">
+      <button onClick={() => copy(g.code)}>
+        {g.code} <Copy size={16} />
+      </button>
+      <button
+        onClick={() =>
+          navigator.share
+            ? navigator.share({ title: g.title, url: link }).catch(() => {})
+            : copy(link)
+        }
+      >
+        <Share2 size={17} /> Share link
+      </button>
+      {g.pending.map((p) => {
+        let url =
+          link + "&ticket=" + p.ticket + "&name=" + encodeURIComponent(p.name);
+        return (
+          <div key={p.name} className="row">
+            <span>{p.name} · Pending</span>
+            <a
+              aria-label={"Email " + p.name}
+              href={
+                "mailto:" +
+                encodeURIComponent(p.email) +
+                "?subject=" +
+                encodeURIComponent(g.title) +
+                "&body=" +
+                encodeURIComponent(
+                  "Join my Secret Santa, " +
+                    p.name +
+                    "! Open your personal link privately: " +
+                    url,
+                )
+              }
+            >
+              <Mail />
+            </a>
+            <button aria-label="Copy personal link" onClick={() => copy(url)}>
+              <Copy />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function ChristmasLoader() {
+  return (
+    <div className="busy" role="status">
+      <Snowflake />
+      <p>Just a moment…</p>
+      <div className="bulbs">
+        {[1, 2, 3, 4, 5].map((i) => (
+          <b key={i} style={{ animationDelay: i * 0.15 + "s" }}>
+            ·
+          </b>
+        ))}
+      </div>
+    </div>
+  );
+}
+function SecretRevealCard({ g, hide, act, modal, finale }) {
+  return (
+    <FrostedCard>
+      <small className="eyebrow">
+        <Lock size={14} /> Private mission
+      </small>
+      <p>You're gifting to...</p>
+      <h2>{g.recipient.name}</h2>
+      <div className="paper">
+        <strong>Wishlist</strong>
+        <p>{g.recipient.wish || "No wishes yet. A surprise works too!"}</p>
+      </div>
+      <Details g={g} />
+      <GiftProgressTracker
+        step={g.step}
+        save={(v) => act("progress", { value: v })}
+      />
+      <ChristmasButton onClick={() => modal("Send a secret note")}>
+        <Mail /> Anonymous message
+      </ChristmasButton>
+      {finale}
+      <ChristmasButton kind="plain" onClick={hide}>
+        <EyeOff /> Hide recipient
+      </ChristmasButton>
+    </FrostedCard>
+  );
+}
+function Details({ g }) {
+  return (
+    <div className="details">
+      <span>
+        <Gift />
+        {g.budget}
+      </span>
+      <span>
+        <CalendarDays />
+        {new Date(g.date + "T00:00").toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })}
+      </span>
+    </div>
+  );
+}
+function App() {
+  const [g, set] = state<Game>(null),
+    [screen, go] = state("home"),
+    [modal, M] = state(
+      invite ? (offline ? "Play with friends" : "Join an exchange") : "",
+    ),
+    [sound, S] = state(true),
+    [busy, B] = state(false),
+    [toast, T] = state(""),
+    [now, N] = state(Date.now()),
+    [invites, I] = state<Invite[]>([]),
+    [selected, P] = state(-1),
+    [recent, R] = state<Record<string, string>>(
+      JSON.parse(localStorage.games || "{}"),
+    );
+  const seq = useRef(0),
+    timer = useRef<any>(null),
+    reduced = useReducedMotion(),
+    demo = g?.code === "DEMO";
+  function notify(s) {
+    T(s);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => T(""), 3800);
+  }
+  function home() {
+    seq.current++;
+    set(null);
+    go("home");
+    M("");
+    B(false);
+    history.replaceState(null, "", location.pathname);
+  }
+  useEffect(() => {
+    let t = setInterval(() => N(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (!g || demo) return;
+    const t = setInterval(async () => {
+      if (busy || document.hidden) return;
+      let n = seq.current;
+      try {
+        let r = await api({ op: "read", code: g.code });
+        if (n === seq.current) set(r);
+      } catch {
+        notify("Connection lost. Retrying…");
+      }
+    }, 5000);
+    return () => clearInterval(t);
+  }, [g?.code, busy]);
+  function startDemo() {
+    set({
+      title: "North Pole Club",
+      code: "DEMO",
+      budget: "₹1500",
+      date: future,
+      players: ["You", "Mia", "Ravi", "Noah", "Zoe", "Ava"],
+      pending: [],
+      messages: ["Hope you like surprises!"],
+      step: 0,
+      i: 0,
+    });
+    go("lobby");
+  }
+  const pendingCreate = useRef({ form: "", key: "" });
+  async function act(op, data: any = {}) {
+    if (busy) return;
+    let n = ++seq.current;
+    B(true);
+    try {
+      let r: Game;
+      if (demo) {
+        r = { ...g };
+        if (op === "draw")
+          r.recipient = {
+            name: g.players[1 + Math.floor(Math.random() * 5)],
+            wish: "A cozy scarf, dark chocolate or a good mystery novel.",
+          };
+        if (op === "wish") r.wish = data.value;
+        if (op === "progress") r.step = data.value;
+        if (op === "message")
+          r.messages = [...r.messages, "Demo reply · Thank you, Santa!"];
+      } else {
+        if (op === "create") {
+          const form = JSON.stringify(data);
+          if (pendingCreate.current.form !== form)
+            pendingCreate.current = {
+              form,
+              key: Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
+                b.toString(16).padStart(2, "0"),
+              ).join(""),
+            };
+          data = { ...data, requestId: pendingCreate.current.key };
+        }
+        r = await api({ op, code: g?.code, ...data });
+        if (op === "create") pendingCreate.current = { form: "", key: "" };
+      }
+      if (n !== seq.current) return;
+      set(r);
+      M("");
+      if (["create", "join", "read"].includes(op)) {
+        let games = { ...recent, [r.code]: r.title };
+        localStorage.games = JSON.stringify(games);
+        R(games);
+        go("lobby");
+        I([]);
+        if (op === "join") {
+          celebrate(sound);
+          notify("You’re in!");
+        }
+      }
+      if (op === "draw") go("draw");
+      if (op === "message")
+        notify(
+          demo ? "Demo note delivered to the character" : "Sent anonymously!",
+        );
+      if (op === "wish") notify("Wishlist saved");
+      if (op === "progress" && r.step === 3) celebrate(sound);
+    } catch (e) {
+      notify(e.message);
+    } finally {
+      if (n === seq.current) B(false);
+    }
+  }
+  const done = g?.date <= day(new Date(now)),
+    finale =
+      g?.recipient && (done || demo) ? (
+        <ChristmasButton
+          kind="gold"
+          onClick={() => {
+            P(-1);
+            go("finale");
+          }}
+        >
+          <Sparkles />
+          {demo ? "See the finale" : "Celebrate together"}
+        </ChristmasButton>
+      ) : null;
+  const create = modal === "Host an exchange",
+    join = modal === "Join an exchange",
+    wish = modal === "My wishlist";
+  function submit(e) {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    if (create) act("create", { ...data, invites });
+    else if (join)
+      act("join", {
+        ...data,
+        code: String(data.code).trim().toUpperCase(),
+        ticket: data.code === invite ? params.get("ticket") : undefined,
+      });
+    else act(wish ? "wish" : "message", data);
+  }
+  React.useLayoutEffect(() => {
+    scrollTo(0, 0);
+    P(-1);
+  }, [screen]);
+  const openGift = (i) => {
+    if (selected >= 0) return;
+    P(i);
+    const n = seq.current;
+    setTimeout(
+      () => {
+        if (n !== seq.current) return;
+        celebrate(sound);
+        go(screen === "draw" ? "mission" : "end");
+        P(-1);
+      },
+      reduced ? 0 : 2980,
+    );
+  };
+  return (
+    <div
+      className={"experience " + screen + (selected >= 0 ? " opening" : "")}
+      onPointerDown={() => {
+        if (sound && window.AudioContext) {
+          ctx ??= new AudioContext();
+          ctx.resume();
+        }
+      }}
+    >
+      <Film screen={screen} opening={selected >= 0} />
+      <Pill {...{ M, screen, home, sound, S }} />
+      <main>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={screen}
+            className="page"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24 }}
+          >
+            {screen === "home" ? (
+              <Journey {...{ offline, M, startDemo, recent }} />
+            ) : (
+              <>
+                <button
+                  className="back"
+                  onClick={() => {
+                    if (screen === "lobby") home();
+                    else {
+                      seq.current++;
+                      P(-1);
+                      go("lobby");
+                    }
+                  }}
+                >
+                  <ArrowLeft size={16} />
+                  {screen === "lobby" ? "Home" : "Exchange"}
+                  {demo ? " · Demo" : ""}
+                </button>
+                {screen === "lobby" && (
+                  <FrostedCard>
+                    <small className="eyebrow">
+                      <Users size={15} /> Gift exchange
+                    </small>
+                    <h2>{g.title}</h2>
+                    <Details g={g} />
+                    <CountdownTimer date={g.date} now={now} />
+                    {!g.recipient && !demo && (
+                      <InviteCodeCard g={g} notify={notify} />
+                    )}
+                    <div className="row">
+                      <strong>{g.players.length} joined</strong>
+                      <span>
+                        {g.recipient
+                          ? "Draw complete"
+                          : g.players.length < 3
+                            ? "Need " + (3 - g.players.length) + " more"
+                            : "Ready to draw"}
+                      </span>
+                    </div>
+                    <div className="bar">
+                      <motion.div
+                        animate={{
+                          width:
+                            Math.min(100, (g.players.length / 3) * 100) + "%",
+                        }}
+                      />
+                    </div>
+                    <div className="people">
+                      {g.players.map((name, i) => (
+                        <ParticipantAvatar
+                          key={i}
+                          name={name}
+                          i={i}
+                          you={i === g.i}
+                        />
+                      ))}
+                    </div>
+                    <p>
+                      One gift each. Stay within budget and keep your identity
+                      secret until exchange day.
+                    </p>
+                    <div className="row tools">
+                      <button onClick={() => M("My wishlist")}>
+                        <Heart /> My wishlist
+                      </button>
+                      <button onClick={() => M("Inbox")}>
+                        <Mail /> Inbox ({g.messages.length})
+                      </button>
+                    </div>
+                    {g.recipient ? (
+                      <ChristmasButton onClick={() => go("draw")}>
+                        <Eye /> Open my gift
+                      </ChristmasButton>
+                    ) : g.i === 0 ? (
+                      <ChristmasButton
+                        disabled={g.players.length < 3 || busy}
+                        onClick={() =>
+                          g.pending.length
+                            ? M("Start without pending guests?")
+                            : act("draw")
+                        }
+                      >
+                        <Gift /> Draw names
+                      </ChristmasButton>
+                    ) : (
+                      <p>Waiting for the host to start the draw…</p>
+                    )}
+                    {finale}
+                  </FrostedCard>
+                )}
+                {screen === "mission" && (
+                  <SecretRevealCard
+                    g={g}
+                    act={act}
+                    modal={M}
+                    hide={() => go("lobby")}
+                    finale={finale}
+                  />
+                )}
+                {["draw", "finale", "end"].includes(screen) && (
+                  <div className="cinema">
+                    {screen === "end" ? (
+                      <>
+                        <h2>
+                          The best gifts are the <em>memories we make.</em>
+                        </h2>
+                        <ChristmasButton onClick={home}>
+                          Return home
+                        </ChristmasButton>
+                      </>
+                    ) : (
+                      <>
+                        <h2>
+                          {screen === "draw"
+                            ? "A gift awaits."
+                            : "It’s exchange day."}
+                        </h2>
+                        <button
+                          className="present"
+                          aria-label="Open the present"
+                          onClick={() => openGift(0)}
+                        />
+                        <button
+                          className="lead"
+                          disabled={selected >= 0}
+                          onClick={() => openGift(0)}
+                        >
+                          Unwrap your gift <ArrowRight />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+      {modal && (
+        <FestiveModal title={modal} close={() => M("")}>
+          {modal === "Play with friends" ? (
+            <p>
+              Download SecretSanta-Nocturne.zip, unzip it, and run{" "}
+              <b>node server.mjs</b> in that folder with Node 24. Open
+              http://localhost:3000 to create or join a real game. For remote
+              players, use a shared HTTPS host.
+            </p>
+          ) : modal === "How to play" ? (
+            <>
+              <p>
+                <b>1. Gather your friends</b>
+                <br />
+                Host an exchange and share the code. At least three people must
+                join, including the host.
+              </p>
+              <p>
+                <b>2. Open your gift</b>
+                <br />
+                Add your wishlist. Once the host draws, unwrap the gift to see
+                your private match. Your match stays the same.
+              </p>
+              <p>
+                <b>3. Make their day</b>
+                <br />
+                Send a secret note, track your gift and return on exchange day
+                for the finale.
+              </p>
+              {screen === "home" ? (
+                <>
+                  <ChristmasButton
+                    onClick={() => {
+                      M("");
+                      startDemo();
+                    }}
+                  >
+                    Try a sample game
+                  </ChristmasButton>
+                  {!offline && (
+                    <ChristmasButton
+                      kind="plain"
+                      onClick={() => M("Join an exchange")}
+                    >
+                      Join an exchange
+                    </ChristmasButton>
+                  )}
+                </>
+              ) : (
+                <ChristmasButton onClick={() => M("")}>Got it</ChristmasButton>
+              )}
+            </>
+          ) : modal === "My games" ? (
+            Object.entries(recent).map(([code, title]) => (
+              <ChristmasButton
+                key={code}
+                kind="plain"
+                onClick={() => act("read", { code })}
+              >
+                {title}
+                <ChevronRight />
+              </ChristmasButton>
+            ))
+          ) : modal === "Inbox" ? (
+            g.messages.length ? (
+              g.messages.map((m, i) => (
+                <p className="paper" key={i}>
+                  {m}
+                </p>
+              ))
+            ) : (
+              <p>No secret notes yet.</p>
+            )
+          ) : modal.startsWith("Start without") ? (
+            <>
+              <p>
+                Only the {g.players.length} joined players will be included. All
+                invitations will close permanently.
+              </p>
+              <ChristmasButton onClick={() => act("draw")}>
+                Draw now
+              </ChristmasButton>
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              {create && (
+                <>
+                  <label>
+                    Game name
+                    <input
+                      name="title"
+                      placeholder="The Christmas crew"
+                      required
+                      maxLength={40}
+                    />
+                  </label>
+                  <div className="fields">
+                    <label>
+                      Gift budget
+                      <div className="money">
+                        <select aria-label="Currency" name="currency">
+                          {["₹", "$", "€", "£"].map((c) => (
+                            <option key={c}>{c}</option>
+                          ))}
+                        </select>
+                        <input
+                          name="amount"
+                          type="number"
+                          min="1"
+                          max="100000000"
+                          placeholder="1000"
+                          required
+                        />
+                      </div>
+                    </label>
+                    <label>
+                      Exchange date
+                      <input
+                        type="date"
+                        name="date"
+                        required
+                        min={day()}
+                        defaultValue={future}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+              {join && (
+                <label>
+                  Invite code
+                  <input
+                    name="code"
+                    required
+                    placeholder="Enter your code"
+                    defaultValue={invite || ""}
+                  />
+                </label>
+              )}
+              {create || join ? (
+                <>
+                  <label>
+                    Your name
+                    <input
+                      name="name"
+                      required
+                      maxLength={40}
+                      placeholder="First name"
+                      defaultValue={join ? params.get("name") || "" : ""}
+                    />
+                  </label>
+                  {create && (
+                    <>
+                      <strong>Invite friends · {invites.length}</strong>
+                      {invites.map((v, i) => (
+                        <div key={i} className="row">
+                          {["name", "email"].map((k) => (
+                            <input
+                              key={k}
+                              aria-label={"Guest " + k}
+                              type={k === "email" ? k : "text"}
+                              required
+                              placeholder={k}
+                              value={v[k]}
+                              onChange={(e) =>
+                                I(
+                                  invites.map((x, j) =>
+                                    i === j ? { ...x, [k]: e.target.value } : x,
+                                  ),
+                                )
+                              }
+                            />
+                          ))}
+                          <button
+                            type="button"
+                            aria-label="Remove"
+                            onClick={() => I(invites.filter((_, j) => j !== i))}
+                          >
+                            <X />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="add"
+                        onClick={() => I([...invites, { name: "", email: "" }])}
+                      >
+                        <Plus />
+                        Add participant
+                      </button>
+                      <small>
+                        Send personal links from the lobby, or share a group
+                        code.
+                      </small>
+                    </>
+                  )}
+                  <small>
+                    Return in this browser. Clearing site data removes access.
+                  </small>
+                </>
+              ) : (
+                <textarea
+                  name="value"
+                  required
+                  maxLength={wish ? 400 : 300}
+                  defaultValue={wish ? g.wish : ""}
+                  placeholder={
+                    wish
+                      ? "What would make you smile?"
+                      : "Write a note without signing your name…"
+                  }
+                />
+              )}
+              <ChristmasButton disabled={busy}>
+                {create
+                  ? "Create exchange"
+                  : join
+                    ? "Join exchange"
+                    : wish
+                      ? "Save wishlist"
+                      : "Send anonymously"}
+              </ChristmasButton>
+            </form>
+          )}
+        </FestiveModal>
+      )}
+      {busy && <ChristmasLoader />}
+      {toast && (
+        <div role="status" className="toast">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.querySelector("#root")).render(
+  <MotionConfig reducedMotion="user">
+    <App />
+  </MotionConfig>,
+);
