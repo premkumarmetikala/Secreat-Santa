@@ -273,6 +273,9 @@ em {
   gap: 13px;
 }
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 56px;
   border-radius: 18px;
@@ -1889,8 +1892,7 @@ header nav button:focus-visible {
 }
 .claim label,
 .claim label svg,
-.organizer button,
-.under {
+.organizer button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1931,18 +1933,7 @@ header nav button:focus-visible {
   font-size: 14px;
   flex: none;
 }
-.nextActions .under button {
-  background: none;
-  height: 44px;
-  min-height: 44px;
-  width: auto;
-  font: 650 14px N;
-  color: #fff6e6;
-  text-shadow: 0 1px 7px #120702;
-}
-.under button:hover {
-  text-decoration: underline;
-}
+
 .organizer,
 .organizer form {
   display: flex;
@@ -2049,26 +2040,10 @@ html:has(.experience.home) {
 }
 .journey .nextActions:has(.claim) {
   bottom: calc(
-    var(--keyboard, 0px) + max(12px, env(safe-area-inset-bottom), 2svh)
+    var(--keyboard, 0px) + max(20px, env(safe-area-inset-bottom), 5svh)
   );
 }
-.nextActions .under {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.nextActions .under button:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 14px;
-  background: #26170e5c;
-  border: 1px solid #fff2;
-  border-radius: 30px;
-  backdrop-filter: blur(15px);
-}
+
 .organizer .auth button {
   min-height: 44px;
   transition: transform 0.16s ease-out;
@@ -2113,20 +2088,7 @@ html:has(.experience.home) {
     transform: none;
   }
 }
-.nextActions .under .returning {
-  color: #fff2dd;
-  font: 500 14px N;
-  text-shadow: 0 1px 5px #000;
-}
-.nextActions .under .returning button:first-child {
-  padding: 0 5px;
-  color: #ffdfa2;
-  background: none;
-  border: none;
-  backdrop-filter: none;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
+
 .sheet.teamSheet {
   animation: none;
   overscroll-behavior: contain;
@@ -2240,23 +2202,8 @@ html:has(.experience.home) {
     border-radius: 8px;
     background: #fff5;
   }
-  .nextActions .under {
-    gap: 0 10px;
-  }
-  .nextActions .under .returning {
-    width: 100%;
-    text-align: center;
-  }
-  .nextActions .under .returning button:first-child {
-    min-height: 44px;
-  }
 }
-@media (max-height: 530px) {
-  .nextActions .under .returning {
-    width: auto;
-    font-size: 0;
-  }
-}
+
 @media (prefers-reduced-transparency: reduce) {
   .sheet.teamSheet {
     background: #251d1b;
@@ -2452,7 +2399,14 @@ html:has(.experience.home) {
   transform: none;
   top: 96px;
 }
-body :is(button, a, input:where(:not(.claim input)), textarea, select):focus-visible {
+body
+  :is(
+    button,
+    a,
+    input:where(:not(.claim input)),
+    textarea,
+    select
+  ):focus-visible {
   outline: 3px solid var(--tint);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px #201510;
@@ -2508,7 +2462,8 @@ body :is(button, a, input:where(:not(.claim input)), textarea, select):focus-vis
   background: #ff9f9612;
   border-radius: 12px;
 }
-.organizer .btn.saveDraft {
+.btn.supporting,
+.btn.supporting:hover {
   background: transparent;
   color: var(--tint);
   border: 1px solid #ffe2b244;
@@ -2518,7 +2473,8 @@ body :is(button, a, input:where(:not(.claim input)), textarea, select):focus-vis
   opacity: 0.72;
   color: var(--muted);
 }
-.organizer .btn.erase {
+.btn.erase,
+.btn.erase:hover {
   background: #a82d3c;
   color: white;
   box-shadow: none;
@@ -2628,5 +2584,41 @@ body :is(button, a, input:where(:not(.claim input)), textarea, select):focus-vis
   }
   .organizer .entry .code {
     font-size: 13px;
+  }
+}
+
+button.utilityAction,
+button.utilityAction:hover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  min-height: 44px;
+  border: none;
+  border-radius: 0;
+  color: #fff6e6;
+  background: none;
+  box-shadow: none;
+  font: 550 13px N;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+button.utilityAction:hover,
+button.utilityAction:focus-visible {
+  text-decoration: underline;
+}
+.nextActions .claim .lead {
+  margin: 0;
+}
+.nextActions .soft.btn {
+  background: #171310a8;
+  color: white;
+}
+@media (max-width: 360px) {
+  header nav .guide {
+    padding-inline: 9px;
+  }
+  header nav button.utilityAction {
+    padding-inline: 8px;
   }
 }

@@ -23,6 +23,10 @@ try {
         ),
         stage,
       );
+      assert(
+        (await p.locator('[data-action="primary"]:visible').count()) <= 1,
+        stage + " has competing primary actions",
+      );
       if (width === 320) await p.screenshot({ path: "/tmp/" + stage + ".png" });
     };
     await p.goto("http://127.0.0.1:3222");
@@ -45,6 +49,19 @@ try {
       "none",
     );
     await p.screenshot({ path: "/tmp/focus-" + width + ".png" });
+    assert.equal(await p.locator(".nextActions button").count(), 1);
+    assert.equal(await p.locator('.claim [data-action="primary"]').count(), 1);
+    const admin = p.locator('nav [data-action="utility"]');
+    assert(
+      await admin.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return (
+          css.borderWidth === "0px" &&
+          css.backgroundColor === "rgba(0, 0, 0, 0)" &&
+          el.clientHeight >= 44
+        );
+      }),
+    );
     await tap("Admin Login");
     await p.locator("[name=email]").waitFor();
     await p.keyboard.press("Escape");

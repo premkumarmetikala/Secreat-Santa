@@ -31,7 +31,7 @@ import {
   EyeOff,
   Share2,
 } from "lucide-react";
-import { Button } from "./button";
+import { Action } from "./button";
 import { Film, Journey, Pill } from "./cinema";
 import { Snowflake, ArrowRight } from "lucide-react";
 import confetti from "canvas-confetti";
@@ -177,17 +177,6 @@ function celebrate() {
       colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
       zIndex: 100,
     });
-}
-function ChristmasButton({
-  children,
-  kind = "",
-  ...props
-}: React.ComponentProps<typeof Button> & { kind?: string }) {
-  return (
-    <Button variant="ghost" className={"btn " + kind} {...props}>
-      {children}
-    </Button>
-  );
 }
 function FrostedCard({ children }) {
   return (
@@ -459,9 +448,9 @@ function SecretRevealCard({ g, act, modal, finale }) {
         step={g.step}
         save={(v) => act("progress", { value: v })}
       />
-      <ChristmasButton onClick={() => modal("Send a secret note")}>
+      <Action priority="secondary" onClick={() => modal("Send a secret note")}>
         <Mail /> Send a secret note
-      </ChristmasButton>
+      </Action>
       <PlayerTools modal={modal} g={g} />
       {finale}
     </FrostedCard>
@@ -731,8 +720,9 @@ function App() {
   const done = g?.date <= day(new Date(now)),
     finale =
       g?.recipient && (done || demo) ? (
-        <ChristmasButton
-          kind="gold"
+        <Action
+          priority="primary"
+
           onClick={() => {
             P(-1);
             go("finale");
@@ -740,7 +730,7 @@ function App() {
         >
           <Sparkles />
           {demo ? "See the finale" : "Celebrate together"}
-        </ChristmasButton>
+        </Action>
       ) : null;
   const create = modal === "Host an exchange",
     join = modal === "Join an exchange",
@@ -779,7 +769,7 @@ function App() {
   return (
     <div className={"experience " + screen + (selected >= 0 ? " opening" : "")}>
       <Film screen={screen} opening={selected >= 0} />
-      <Pill {...{ M, screen, home }} />
+      <Pill {...{ M, screen, home, offline }} />
       <main>
         <AnimatePresence mode="wait">
           <motion.div
@@ -883,11 +873,15 @@ function App() {
                     </p>
                     <PlayerTools modal={M} g={g} />
                     {g.recipient ? (
-                      <ChristmasButton onClick={() => go("mission")}>
+                      <Action
+                        priority={finale ? "secondary" : "primary"}
+                        onClick={() => go("mission")}
+                      >
                         <Eye /> View saved match
-                      </ChristmasButton>
+                      </Action>
                     ) : g.i === 0 ? (
-                      <ChristmasButton
+                      <Action
+                        priority="primary"
                         disabled={g.players.length < 3 || busy}
                         onClick={() =>
                           g.pending.length
@@ -896,7 +890,7 @@ function App() {
                         }
                       >
                         <Gift /> Draw names
-                      </ChristmasButton>
+                      </Action>
                     ) : (
                       <p>Waiting for the host to start the draw…</p>
                     )}
@@ -919,9 +913,9 @@ function App() {
                         <h2>
                           The best gifts are the <em>memories we make.</em>
                         </h2>
-                        <ChristmasButton onClick={home}>
+                        <Action priority="primary" onClick={home}>
                           Return home
-                        </ChristmasButton>
+                        </Action>
                       </>
                     ) : (
                       <>
@@ -969,14 +963,15 @@ function App() {
             <>
               <p>Your match stays the same. Open it somewhere private.</p>
               {saved.map((code) => (
-                <ChristmasButton
+                <Action
+                  priority="secondary"
                   key={code}
                   disabled={busy}
                   onClick={() => act("read", { code })}
                 >
                   <Eye />
                   {recent[code] || "View saved match"}
-                </ChristmasButton>
+                </Action>
               ))}
             </>
           ) : modal === "Play with friends" ? (
@@ -990,8 +985,9 @@ function App() {
               <p>
                 <b>Organizing?</b>
                 <br />
-                Choose Admin Login, add at least three players and lock the
-                draw. Share each private link with its owner.
+                Choose Admin Login in the top navigation, add at least three
+                players and lock the draw. Share each private link with its
+                owner.
               </p>
               <p>
                 <b>Playing?</b>
@@ -1006,25 +1002,28 @@ function App() {
               </p>
               {screen === "home" ? (
                 <>
-                  <ChristmasButton
+                  <Action
+                    priority="primary"
                     onClick={() => {
                       M("");
                       startDemo();
                     }}
                   >
                     Try a sample game
-                  </ChristmasButton>
+                  </Action>
                   {!!saved.length && (
-                    <ChristmasButton
-                      kind="plain"
+                    <Action
+                      priority="secondary"
                       onClick={() => M("Saved match")}
                     >
                       Saved exchanges
-                    </ChristmasButton>
+                    </Action>
                   )}
                 </>
               ) : (
-                <ChristmasButton onClick={() => M("")}>Got it</ChristmasButton>
+                <Action priority="primary" onClick={() => M("")}>
+                  Got it
+                </Action>
               )}
             </>
           ) : modal === "Inbox" ? (
@@ -1044,9 +1043,9 @@ function App() {
                 players will be included. All invitations will close
                 permanently.
               </p>
-              <ChristmasButton onClick={() => act("draw")}>
+              <Action priority="primary" onClick={() => act("draw")}>
                 Draw now
-              </ChristmasButton>
+              </Action>
             </>
           ) : (
             <form onSubmit={submit}>
@@ -1179,7 +1178,7 @@ function App() {
                   }
                 />
               )}
-              <ChristmasButton disabled={busy}>
+              <Action priority="primary" disabled={busy}>
                 {create
                   ? "Create exchange"
                   : join
@@ -1187,7 +1186,7 @@ function App() {
                     : wish
                       ? "Save wishlist"
                       : "Send anonymously"}
-              </ChristmasButton>
+              </Action>
             </form>
           )}
         </FestiveModal>

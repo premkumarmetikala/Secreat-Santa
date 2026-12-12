@@ -1,3 +1,4 @@
+import { Action } from "./button";
 import React, { useState as state, useEffect, useRef } from "react";
 import { Title } from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
@@ -455,13 +456,13 @@ export function Admin({ request, day, future, initial }) {
                 : "Use the sign-in link to open your exchanges. Check spam if you don’t see it."}
           </p>
           <strong>{address.trim()}</strong>
-          <button
-            className="btn"
+          <Action
+            priority="primary"
             disabled={busy || seconds > 0}
             onClick={() => task(() => sendAgain(kind))}
           >
             {seconds ? "Resend in " + seconds + "s" : "Resend email"}
-          </button>
+          </Action>
           <button disabled={busy} onClick={() => switchMode("signin")}>
             Back to sign in
           </button>
@@ -630,7 +631,7 @@ export function Admin({ request, day, future, initial }) {
               </div>
             )}
             {invalid && <small role="alert">{invalid}</small>}
-            <button className="btn" disabled={busy}>
+            <Action priority="primary" disabled={busy}>
               {busy
                 ? "Please wait…"
                 : {
@@ -640,7 +641,7 @@ export function Admin({ request, day, future, initial }) {
                     forgot: "Send reset link",
                     reset: "Save new password",
                   }[mode]}
-            </button>
+            </Action>
             {local.current && <small>Local account on this server only.</small>}
           </motion.form>
           {mode !== "reset" && (
@@ -698,10 +699,10 @@ export function Admin({ request, day, future, initial }) {
               Sign out
             </button>
           </div>
-          <button className="btn" disabled={busy} onClick={newExchange}>
+          <Action priority="primary" disabled={busy} onClick={newExchange}>
             <Plus />
             Create exchange
-          </button>
+          </Action>
           {games.length === 0 ? (
             <small>No exchanges yet.</small>
           ) : (
@@ -788,9 +789,9 @@ export function Admin({ request, day, future, initial }) {
                 </label>
               </div>
               {roster}
-              <button disabled={busy} className="btn">
+              <Action disabled={busy} priority="primary">
                 Save exchange
-              </button>
+              </Action>
             </form>
           ) : (
             <>
@@ -818,9 +819,9 @@ export function Admin({ request, day, future, initial }) {
                     matches.
                     <input name="confirm" required />
                   </label>
-                  <button className="btn erase" disabled={busy}>
+                  <Action priority="destructive" disabled={busy}>
                     Delete permanently
-                  </button>
+                  </Action>
                   <button type="button" onClick={() => ask("")}>
                     Cancel
                   </button>
@@ -831,13 +832,13 @@ export function Admin({ request, day, future, initial }) {
                     Draw for {players.length} players? Names and matches will be
                     locked. Each invitation can be claimed once.
                   </p>
-                  <button
-                    className="btn"
+                  <Action
+                    priority="primary"
                     disabled={busy}
                     onClick={() => update("launch", { players, rev: game.rev })}
                   >
                     Lock and draw
-                  </button>
+                  </Action>
                   <button onClick={() => ask("")}>Cancel</button>
                 </>
               ) : !game.locked ? (
@@ -860,12 +861,16 @@ export function Admin({ request, day, future, initial }) {
                   }}
                 >
                   {roster}
-                  <button className="btn saveDraft" disabled={busy || !dirty}>
+                  <Action
+                    priority="secondary"
+                    className="saveDraft"
+                    disabled={busy || !dirty}
+                  >
                     Save players
-                  </button>
-                  <button
+                  </Action>
+                  <Action
                     value="lock"
-                    className="btn"
+                    priority="primary"
                     disabled={
                       busy ||
                       players.length < 3 ||
@@ -874,7 +879,7 @@ export function Admin({ request, day, future, initial }) {
                   >
                     <Lock />
                     Draw names
-                  </button>
+                  </Action>
                 </form>
               ) : (
                 <>
@@ -898,8 +903,8 @@ export function Admin({ request, day, future, initial }) {
                     </small>
                   ) : (
                     remaining.length > 0 && (
-                      <button
-                        className="btn"
+                      <Action
+                        priority="primary"
                         disabled={busy}
                         onClick={() =>
                           task(async () => {
@@ -919,7 +924,7 @@ export function Admin({ request, day, future, initial }) {
                       >
                         <Mail />
                         Email {remaining.length} invitations
-                      </button>
+                      </Action>
                     )
                   )}
                   {game.players.map((p, i) => (

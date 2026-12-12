@@ -1,3 +1,4 @@
+import { Action } from "./button";
 import { hdSource, loadSection } from "./film-hd";
 import React, { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
@@ -297,14 +298,18 @@ export function Journey({ offline, M, startDemo, claim, busy }) {
       <div className="nextActions">
         {offline ? (
           <>
-            <button className="lead" onClick={startDemo}>
+            <Action priority="primary" className="lead" onClick={startDemo}>
               <Play aria-hidden="true" />
               Start a sample game
-            </button>
-            <button className="soft" onClick={() => M("Play with friends")}>
+            </Action>
+            <Action
+              priority="secondary"
+              className="soft"
+              onClick={() => M("Play with friends")}
+            >
               <Users aria-hidden="true" />
               Play with friends
-            </button>
+            </Action>
           </>
         ) : (
           <>
@@ -330,20 +335,17 @@ export function Journey({ offline, M, startDemo, claim, busy }) {
                   placeholder="Enter secret code"
                 />
               </label>
-              <button disabled={busy} className="lead">
+              <Action disabled={busy} priority="primary" className="lead">
                 Open my gift <ArrowRight />
-              </button>
+              </Action>
             </form>
-            <div className="under">
-              <button onClick={() => M("Sign in")}>Admin Login</button>
-            </div>
           </>
         )}
       </div>
     </div>
   );
 }
-export function Pill({ M, screen, home }) {
+export function Pill({ M, screen, home, offline }) {
   const atHome = screen === "home";
   return (
     <header>
@@ -372,6 +374,11 @@ export function Pill({ M, screen, home }) {
           <CircleHelp />
           <span>How to play</span>
         </button>
+        {atHome && !offline && (
+          <Action priority="utility" type="button" onClick={() => M("Sign in")}>
+            Admin Login
+          </Action>
+        )}
       </nav>
     </header>
   );
