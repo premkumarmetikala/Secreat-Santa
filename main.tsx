@@ -517,8 +517,9 @@ function AdminPage({ close }) {
   );
 }
 function App() {
+  const [fromInvitation, setFromInvitation] = state(!offline && (params.has("invite") || !!invite));
   const [g, set] = state<Game>(null),
-    [screen, go] = state("home"),
+    [screen, go] = state(fromInvitation ? "invitation" : "home"),
     [invited, setInvited] = state(copiedLink),
     [modal, M] = state(
       invite
@@ -575,6 +576,7 @@ function App() {
     }
   }
   function home() {
+    setFromInvitation(false);
     P(-1);
     seq.current++;
     set(null);
@@ -640,13 +642,12 @@ function App() {
 
       localStorage.santaLast = result.code;
       remember(result.code);
-      history.replaceState(null, "", location.pathname);
       const next = await api({ op: "read", code: result.code });
       if (seq.current !== n) return;
       saveTitle(next.code, next.title);
       set(next);
       M("");
-      go("draw");
+      go(result.reopened ? "mission" : "draw");
     } catch (e) {
       if (n === seq.current) notify(e.message);
     } finally {
@@ -824,7 +825,7 @@ function App() {
         locked={invited}
         sound={sound}
       />
-      {!invited && modal !== "Sign in" && (
+      {!invited && !fromInvitation && modal !== "Sign in" && (
         <Pill
           M={(v) => {
             previousY.current = scrollY;
@@ -871,7 +872,22 @@ function App() {
                 ease: [0.22, 1, 0.36, 1],
               }}
             >
-              {screen === "home" ? (
+              {screen === "invitation" ? (
+                <div className="privateEntry">
+                  <h1>Your gift awaits.</h1>
+                  <Action
+                    priority="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      invite
+                        ? M("Join an exchange")
+                        : claim(params.get("invite") || "")
+                    }
+                  >
+                    {busy ? "Opening…" : invite ? "Join exchange" : "Open my gift"}
+                  </Action>
+                </div>
+              ) : screen === "home" ? (
                 <Journey
                   {...{
                     offline,

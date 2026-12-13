@@ -52,7 +52,7 @@ const matches = new Set();
 for (const [i, p] of game.players.entries()) {
   const claim = { op: "redeem", ticket: p.ticket };
   await run(claim, p.name);
-  await assert.rejects(run(claim, p.name), /already/);
+  assert.deepEqual(await run(claim, p.name), { code, reopened: true });
   await assert.rejects(run(claim, "someone"), /used/);
   await assert.rejects(
     run({ op: "redeem", ticket: game.players[(i + 1) % 3].ticket }, p.name),

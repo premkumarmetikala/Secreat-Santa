@@ -212,7 +212,8 @@ export function Film({ screen, opening, locked = false, sound = true }) {
             }, 260);
           }
         }
-      } else if (screen === "lobby") i = 64;
+      } else if (screen === "invitation") i = 110;
+      else if (screen === "lobby") i = 64;
       else if (screen === "draw" || screen === "finale") {
         i = opening
           ? Math.min(191, 144 + Math.floor((t - start) * 0.016))
