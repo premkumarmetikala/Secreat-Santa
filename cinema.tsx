@@ -73,12 +73,14 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 type FilmAudioState = {
   ctx: AudioContext | null;
   gain: GainNode | null;
+  filter: BiquadFilterNode | null;
   rawBytes: Promise<ArrayBuffer> | null;
   buffer: AudioBuffer | null;
   revBuffer: AudioBuffer | null;
-  scrubSrc: AudioBufferSourceNode | null;
-  scrubGain: GainNode | null;
-  scrubDir: number;
+  loopSrc: AudioBufferSourceNode | null;
+  doorSrc: AudioBufferSourceNode | null;
+  doorGain: GainNode | null;
+  doorDir: number;
   startedAt: number;
   startedOffset: number;
   rate: number;
@@ -87,12 +89,14 @@ type FilmAudioState = {
 const filmAudio: FilmAudioState = {
   ctx: null,
   gain: null,
+  filter: null,
   rawBytes: null,
   buffer: null,
   revBuffer: null,
-  scrubSrc: null,
-  scrubGain: null,
-  scrubDir: 0,
+  loopSrc: null,
+  doorSrc: null,
+  doorGain: null,
+  doorDir: 0,
   startedAt: 0,
   startedOffset: 0,
   rate: 1,
@@ -121,10 +125,16 @@ function ensureAudioGraph(onReady?: () => void) {
     const AC = window.AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;
     const ctx: AudioContext = new AC();
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 4800;
+    filter.Q.value = 0.5;
     const gain = ctx.createGain();
-    gain.gain.value = 1;
+    gain.gain.value = 0;
+    filter.connect(gain);
     gain.connect(ctx.destination);
     filmAudio.ctx = ctx;
+    filmAudio.filter = filter;
     filmAudio.gain = gain;
   }
   if (!filmAudio.buffer && filmAudio.ctx) {
@@ -135,41 +145,80 @@ function ensureAudioGraph(onReady?: () => void) {
         if (!buf) return;
         filmAudio.buffer = buf;
         filmAudio.revBuffer = reverseAudioBuffer(ctx, buf);
+        startAmbientLoop();
         onReady?.();
       })
       .catch(() => {});
   }
 }
-function stopScrubAudio(tau = 0.12) {
-  const { ctx, scrubSrc, scrubGain } = filmAudio;
-  if (!ctx || !scrubSrc || !scrubGain) {
-    filmAudio.scrubDir = 0;
+function startAmbientLoop() {
+  const { ctx, buffer, filter, loopSrc, unlocked } = filmAudio;
+  if (!ctx || !buffer || !filter || loopSrc || !unlocked) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  src.loopStart = 0.4;
+  src.loopEnd = Math.min(8.4, Math.max(2, buffer.duration - 3.4));
+  src.connect(filter);
+  src.start(0, src.loopStart);
+  filmAudio.loopSrc = src;
+}
+function updateAmbientAudio(
+  enabled: boolean,
+  gainTarget: number,
+  freqTarget: number,
+  tau = 0.22,
+) {
+  const { ctx, gain, filter, unlocked } = filmAudio;
+  if (!ctx || !gain || !filter) return;
+  const now = ctx.currentTime;
+  if (!enabled || !unlocked || document.hidden || ctx.state !== "running") {
+    gain.gain.setTargetAtTime(0, now, 0.08);
+    return;
+  }
+  startAmbientLoop();
+  gain.gain.setTargetAtTime(gainTarget, now, tau);
+  filter.frequency.setTargetAtTime(freqTarget, now, tau);
+}
+function stopDoorCue(tau = 0.12) {
+  const { ctx, doorSrc, doorGain } = filmAudio;
+  if (!ctx || !doorSrc || !doorGain) {
+    filmAudio.doorDir = 0;
     return;
   }
   const now = ctx.currentTime;
-  scrubGain.gain.cancelScheduledValues(now);
-  scrubGain.gain.setTargetAtTime(0, now, tau);
-  const old = scrubSrc;
+  doorGain.gain.cancelScheduledValues(now);
+  doorGain.gain.setTargetAtTime(0, now, tau);
+  const old = doorSrc;
   setTimeout(() => {
     try {
       old.stop();
       old.disconnect();
     } catch {}
   }, Math.round(tau * 4500));
-  filmAudio.scrubSrc = null;
-  filmAudio.scrubGain = null;
-  filmAudio.scrubDir = 0;
+  filmAudio.doorSrc = null;
+  filmAudio.doorGain = null;
+  filmAudio.doorDir = 0;
 }
-function syncScrubAudio(enabled: boolean, pos: number, target: number, dt: number) {
-  const { ctx, gain, buffer, revBuffer, unlocked } = filmAudio;
-  if (!ctx || !gain || !buffer || !revBuffer || !unlocked || !enabled || document.hidden || ctx.state !== "running") {
-    stopScrubAudio(0.08);
+function syncDoorCue(enabled: boolean, pos: number, target: number, dt: number) {
+  const { ctx, buffer, revBuffer, unlocked } = filmAudio;
+  if (
+    !ctx ||
+    !buffer ||
+    !revBuffer ||
+    !unlocked ||
+    !enabled ||
+    document.hidden ||
+    ctx.state !== "running"
+  ) {
+    stopDoorCue(0.08);
     return;
   }
   const diff = target - pos;
   const absDiff = Math.abs(diff);
-  if (absDiff <= 0.0005) {
-    stopScrubAudio(0.14);
+  // Only sync the door opening/entering and closing cue in the doorway zone (~frame 50..110).
+  if (pos < 0.45 || absDiff <= 0.0005) {
+    stopDoorCue(0.14);
     return;
   }
   const now = ctx.currentTime;
@@ -183,34 +232,37 @@ function syncScrubAudio(enabled: boolean, pos: number, target: number, dt: numbe
     ),
   );
   const frameDeltaSec = ((absDiff * 110) / 192) * 12;
-  const desiredRate = Math.max(0.75, Math.min(2.1, (frameDeltaSec / Math.max(0.01, dt)) * 0.22 + 0.85));
+  const desiredRate = Math.max(
+    0.75,
+    Math.min(2.1, (frameDeltaSec / Math.max(0.01, dt)) * 0.22 + 0.85),
+  );
   const estOffset =
     filmAudio.startedOffset + (now - filmAudio.startedAt) * filmAudio.rate;
   if (
-    filmAudio.scrubDir !== dir ||
-    !filmAudio.scrubSrc ||
-    !filmAudio.scrubGain ||
+    filmAudio.doorDir !== dir ||
+    !filmAudio.doorSrc ||
+    !filmAudio.doorGain ||
     Math.abs(estOffset - desiredOffset) > 0.45
   ) {
-    stopScrubAudio(0.035);
+    stopDoorCue(0.035);
     const src = ctx.createBufferSource();
     src.buffer = dir === 1 ? buffer : revBuffer;
     src.playbackRate.value = desiredRate;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.82, now + 0.045);
+    g.gain.linearRampToValueAtTime(0.55, now + 0.045);
     src.connect(g);
-    g.connect(gain);
+    g.connect(ctx.destination);
     src.start(0, desiredOffset);
-    filmAudio.scrubSrc = src;
-    filmAudio.scrubGain = g;
-    filmAudio.scrubDir = dir;
+    filmAudio.doorSrc = src;
+    filmAudio.doorGain = g;
+    filmAudio.doorDir = dir;
     filmAudio.startedAt = now;
     filmAudio.startedOffset = desiredOffset;
     filmAudio.rate = desiredRate;
   } else {
-    filmAudio.scrubSrc.playbackRate.setTargetAtTime(desiredRate, now, 0.06);
-    filmAudio.scrubGain.gain.setTargetAtTime(0.82, now, 0.06);
+    filmAudio.doorSrc.playbackRate.setTargetAtTime(desiredRate, now, 0.06);
+    filmAudio.doorGain.gain.setTargetAtTime(0.55, now, 0.06);
     filmAudio.rate = desiredRate;
   }
 }
@@ -218,7 +270,7 @@ function playGiftRevealAudio(enabled: boolean) {
   const { ctx, buffer, unlocked } = filmAudio;
   if (!enabled || !unlocked || !ctx || !buffer) return;
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
-  stopScrubAudio(0.08);
+  stopDoorCue(0.08);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const g = ctx.createGain();
@@ -237,24 +289,51 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     soundRef = useRef(sound);
   soundRef.current = sound;
   useEffect(() => {
-    if (!sound) stopScrubAudio(0.08);
+    if (!sound) {
+      updateAmbientAudio(false, 0, 2800, 0.08);
+      stopDoorCue(0.08);
+    } else if (filmAudio.unlocked) {
+      updateAmbientAudio(
+        true,
+        screen === "home" ? 0.24 : 0.18,
+        screen === "home" ? 3200 : 2600,
+        0.25,
+      );
+    }
   }, [sound, screen]);
   useEffect(() => {
     preloadAudioBytes();
+    const applyState = () => {
+      if (soundRef.current && filmAudio.unlocked) {
+        updateAmbientAudio(
+          true,
+          screen === "home" ? 0.44 : 0.28,
+          screen === "home" ? 5600 : 3800,
+          0.22,
+        );
+      }
+    };
     const unlock = () => {
-      ensureAudioGraph();
+      ensureAudioGraph(applyState);
       const ctx = filmAudio.ctx;
       if (!ctx) return;
       const markRunning = () => {
         if (ctx.state === "running") {
           filmAudio.unlocked = true;
+          startAmbientLoop();
+          applyState();
         }
       };
       if (ctx.state === "running") markRunning();
       else ctx.resume().then(markRunning).catch(() => {});
     };
     const onVis = () => {
-      if (document.hidden) stopScrubAudio(0.06);
+      if (document.hidden) {
+        updateAmbientAudio(false, 0, 2800, 0.06);
+        stopDoorCue(0.06);
+      } else if (soundRef.current && filmAudio.unlocked) {
+        applyState();
+      }
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", unlock, { passive: true });
@@ -273,9 +352,10 @@ export function Film({ screen, opening, locked = false, sound = true }) {
   }, [screen]);
   useEffect(() => {
     if ((screen === "draw" || screen === "finale") && opening) {
+      updateAmbientAudio(soundRef.current, 0.12, 2000, 0.18);
       playGiftRevealAudio(soundRef.current);
     } else if (screen !== "home") {
-      stopScrubAudio(0.08);
+      stopDoorCue(0.08);
     }
   }, [screen, opening]);
   useEffect(() => {
@@ -349,8 +429,19 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         }
         i = Math.round(pos * 110);
         syncTitles(pos * 110);
-        if (!locked) {
-          syncScrubAudio(soundRef.current, pos, target, dt);
+        if (soundRef.current && filmAudio.unlocked && !locked) {
+          const motion = clamp(Math.abs(target - pos) * 14);
+          const gainTarget = 0.42 + motion * 0.43;
+          const freqTarget = 4800 + pos * 3600 + motion * 8500;
+          updateAmbientAudio(
+            true,
+            gainTarget,
+            freqTarget,
+            motion > 0.05 ? 0.14 : 0.45,
+          );
+          syncDoorCue(true, pos, target, dt);
+        } else {
+          stopDoorCue(0.08);
         }
       } else if (screen === "invitation") i = 110;
       else if (screen === "lobby") i = 64;
