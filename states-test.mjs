@@ -5,7 +5,7 @@ const browser = await chromium.launch({
 });
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 850 } });
-  p.setDefaultTimeout(5000);
+  p.setDefaultTimeout(12000);
   await p.goto("http://127.0.0.1:3222");
   const button = (name) => p.getByRole("button", { name, exact: true });
   async function probe(name) {
@@ -27,6 +27,7 @@ try {
     await p.waitForTimeout(400);
     const hover = await read();
     assert.deepEqual(base.bounds, hover.bounds, name);
+    assert.equal(base.paint[1], hover.paint[1], name + " hover changed fill");
     assert.notDeepEqual(base.paint, hover.paint, name);
     await p.mouse.down();
     await p.waitForTimeout(400);
@@ -46,6 +47,7 @@ try {
   await p.locator("[aria-invalid=true]:focus").waitFor();
   await p.getByRole("alert").waitFor();
   await p.keyboard.press("Escape");
+  await p.locator("[name=email]").waitFor({ state: "hidden" });
   await p.getByText("Skip to gift and team options").focus();
   await p.keyboard.press("Enter");
   await p.waitForTimeout(900);

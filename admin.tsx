@@ -346,12 +346,18 @@ export function Admin({ request, day, future, initial }) {
       tell(success);
     });
   }
+  const [copied, setCopied] = state("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   function copy(value) {
     fail("");
     tell("");
     navigator.clipboard
       ?.writeText(value)
-      .then(() => tell("Copied"))
+      .then(() => setCopied(value))
       .catch(() => prompt("Copy this invitation", value)) ??
       prompt("Copy this invitation", value);
   }
@@ -795,6 +801,7 @@ export function Admin({ request, day, future, initial }) {
                       ))}
                     </select>
                     <input
+                      inputMode="numeric"
                       aria-label="Gift budget"
                       placeholder="Amount"
                       name="amount"
@@ -926,8 +933,8 @@ export function Admin({ request, day, future, initial }) {
                   </div>
                   {!game.mail ? (
                     <small>
-                      Direct email is off. Copy each person’s private link or
-                      code.
+                      Share each private link or code with its owner. Email is
+                      unavailable.
                     </small>
                   ) : (
                     remaining.length > 0 && (
@@ -974,7 +981,7 @@ export function Admin({ request, day, future, initial }) {
                               : "Unopened"}
                         </small>
                       </div>
-                      <small>{p.email}</small>
+                      {p.email && <small>{p.email}</small>}
                       {p.ticket && (
                         <>
                           <button
@@ -982,16 +989,28 @@ export function Admin({ request, day, future, initial }) {
                             aria-label={"Copy code for " + p.name}
                             onClick={() => copy(p.ticket)}
                           >
-                            <Copy size={14} />
+                            {copied === p.ticket ? (
+                              <span role="status" className="copied">
+                                Copied
+                              </span>
+                            ) : (
+                              <Copy size={14} />
+                            )}
                             {p.ticket.match(/.{4}/g).join(" ")}
                           </button>
-                          <div className="row">
+                          <div className="row inviteActions">
                             <button
                               aria-label={"Copy link for " + p.name}
                               onClick={() => copy(link(p))}
                             >
                               <Link2 size={15} />
-                              Copy link
+                              {copied === link(p) ? (
+                                <span role="status" className="copied">
+                                  Copied
+                                </span>
+                              ) : (
+                                "Copy link"
+                              )}
                             </button>
                             {game.mail && p.email && (
                               <button

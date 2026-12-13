@@ -2786,28 +2786,24 @@ button.utilityAction,
   .organizer button.entry:enabled:hover,
   .exchangeRow:enabled:hover {
     border-color: var(--edge);
-    background-color: var(--wash);
   }
   body button[data-action="destructive"]:enabled:hover {
-    background: #bd3548;
+    border-color: #ffc7ce;
   }
   body
     :is(
-      nav button,
       .instructions,
       .tools button,
-      .close,
-      .track button,
-      .organizer button:not(.btn, .entry, .dangerLink, .textLink, .teamBack),
+      .organizer button:not(.btn, .entry, .dangerLink),
       .invite button,
-      .back
+      .back,
+      .close,
+      .track button
     ):enabled:hover {
-    background-color: var(--wash);
-    color: #fff7e8;
+    color: var(--tint);
   }
   body .organizer :is(.dangerLink, .playerInputs button):enabled:hover {
     color: var(--danger);
-    background-color: #ff887416;
   }
   body .track button:enabled:hover b,
   .claim:hover:not(:focus-within),
@@ -2819,7 +2815,7 @@ button.utilityAction,
     border-color: var(--edge);
   }
   body button.present:enabled:hover .tapHand {
-    background: #551b0fb0;
+    border-color: white;
   }
   body button:enabled:hover:active,
   body button[data-action]:enabled:hover:active {
@@ -2863,7 +2859,7 @@ button.utilityAction,
 
 @media (hover: hover) and (pointer: fine) {
   .experience header nav button:enabled:hover {
-    background-color: #ffffff30;
+    color: var(--tint);
   }
 }
 
@@ -2905,4 +2901,60 @@ button.utilityAction {
 }
 .account .passField:has(.forgot) input {
   margin-top: 0;
+}
+
+.organizer .money:focus-within {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+body .organizer .money :is(input, select):focus {
+  outline: none;
+  box-shadow: none;
+}
+.organizer .money select {
+  border-radius: 10px 0 0 10px;
+  border-right: 1px solid var(--hairline);
+}
+.organizer .money select:focus-visible {
+  color: var(--tint);
+  text-decoration: underline;
+}
+.organizer .money input {
+  appearance: textfield;
+}
+.organizer .money input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.organizer input:autofill {
+  -webkit-text-fill-color: #fff6e8;
+  box-shadow: inset 0 0 0 1000px #352e29;
+}
+.organizer .entry .inviteActions {
+  justify-content: flex-start;
+  gap: 4px 18px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 5px;
+  padding-top: 4px;
+}
+.organizer .entry .inviteActions button:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 500;
+}
+.organizer .entry .code {
+  color: var(--muted);
+}
+.organizer .entry[role="group"] {
+  padding-bottom: 6px;
+}
+.organizer .entry .copied {
+  color: #bce5c7;
+}
+@media (max-width: 480px) {
+  .organizer .fields {
+    grid-template-columns: 1fr;
+  }
+  .organizer .entry .inviteActions {
+    column-gap: 12px;
+  }
 }

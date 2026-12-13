@@ -34,6 +34,19 @@ try {
   await fill("company", "Office");
   await fill("title", "Snow");
   await fill("amount", "200");
+  assert.equal(
+    await p
+      .locator(".money")
+      .evaluate((el) => getComputedStyle(el).outlineStyle),
+    "solid",
+  );
+  assert.equal(
+    await p
+      .locator("[name=amount]")
+      .evaluate((el) => getComputedStyle(el).outlineStyle),
+    "none",
+  );
+  await p.screenshot({ path: "/tmp/budget.png", fullPage: true });
   for (let i = 1; i <= 3; i++)
     await p.getByLabel("Player " + i + " name").fill("Player " + i);
   await tap("Add player");
@@ -62,6 +75,16 @@ try {
   await tap("Cancel");
   await tap("Draw names");
   await tap("Lock and draw");
+  const copyLink = p.getByRole("button", { name: "Copy link for Player 1" });
+  await copyLink.hover();
+  assert.equal(
+    await copyLink.evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgba(0, 0, 0, 0)",
+  );
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await copyLink.click();
+  await p.getByText("Copied", { exact: true }).waitFor();
+  await p.screenshot({ path: "/tmp/invites.png", fullPage: true });
   p.once("dialog", (d) => d.accept());
   await p.getByRole("button", { name: "Replace link" }).first().click();
   await p.getByText("New invitation created.").waitFor();
