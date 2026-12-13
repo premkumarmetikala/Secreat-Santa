@@ -471,9 +471,6 @@ export function Journey({
                 <CircleHelp aria-hidden="true" />
                 How to play
               </button>
-              {last && (
-                <button onClick={() => M("Saved match")}>My match</button>
-              )}
             </div>
           </>
         )}
