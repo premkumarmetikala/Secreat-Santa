@@ -1146,7 +1146,7 @@ function App() {
               </div>
               {!offline && (
                 <p className="hostHint">
-                  Hosting an exchange? Choose <strong>Admin Login</strong> to
+                  Hosting an exchange? Choose <strong>Admin access</strong> to
                   invite your group.
                 </p>
               )}
