@@ -2152,6 +2152,12 @@ header nav button:focus-visible {
   .cinema h2 {
     font-size: clamp(26px, 7.8vw, 38px);
   }
+  .journey h2.storyTitle:nth-child(3) {
+    margin-top: 34svh;
+    text-align: center;
+    justify-self: center;
+    text-shadow: 0 2px 24px #0c0704e6, 0 1px 10px #0c0704b8;
+  }
 }
 @media (max-height: 550px) {
   .home h2.storyTitle,
