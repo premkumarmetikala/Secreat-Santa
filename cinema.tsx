@@ -102,6 +102,18 @@ function preloadAudioBytes() {
   }
   return filmAudio.rawBytes;
 }
+function unlockMobileAudio(ctx: AudioContext) {
+  try {
+    if (typeof navigator !== "undefined" && "audioSession" in navigator) {
+      (navigator as any).audioSession.type = "playback";
+    }
+    const silent = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = silent;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {}
+}
 function ensureAudioGraph(onReady?: () => void) {
   if (typeof window === "undefined") return;
   if (!filmAudio.ctx) {
@@ -275,10 +287,11 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         );
       }
     };
-    const unlock = () => {
+    const unlock = (ev?: Event) => {
       ensureAudioGraph(applyState);
       const ctx = filmAudio.ctx;
       if (!ctx) return;
+      if (ev && ev.isTrusted) unlockMobileAudio(ctx);
       const markRunning = () => {
         if (ctx.state === "running") {
           filmAudio.unlocked = true;
@@ -289,7 +302,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       if (ctx.state === "running") markRunning();
       else ctx.resume().then(markRunning).catch(() => {});
     };
-    // Attempt auto-start immediately on load so users don't have to toggle the button.
+    // Attempt auto-start immediately on load so desktop users don't have to toggle the button.
     unlock();
     const onVis = () => {
       if (document.hidden) {
@@ -302,6 +315,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", unlock, { passive: true });
     window.addEventListener("touchstart", unlock, { passive: true });
+    window.addEventListener("touchend", unlock, { passive: true });
     window.addEventListener("click", unlock, { passive: true });
     window.addEventListener("wheel", unlock, { passive: true });
     window.addEventListener("scroll", unlock, { passive: true });
@@ -311,6 +325,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("touchend", unlock);
       window.removeEventListener("click", unlock);
       window.removeEventListener("wheel", unlock);
       window.removeEventListener("scroll", unlock);
@@ -366,16 +381,30 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       warmTimer = window.setTimeout(warmBatch, 16);
     };
     warmBatch();
+    let lastWidth = window.innerWidth;
     const onScroll = () => {
       if (!raf && active && screen === "home")
         raf = requestAnimationFrame(paint);
+      if (locked && screen === "home") {
+        target = 1;
+        return;
+      }
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight -
+          document.documentElement.clientHeight,
+      );
       target =
-        locked && screen === "home"
+        window.scrollY >= maxScroll - 6
           ? 1
-          : clamp(
-              window.scrollY /
-                Math.max(1, document.documentElement.scrollHeight - innerHeight),
-            );
+          : clamp(window.scrollY / maxScroll);
+    };
+    const onResize = () => {
+      const w = window.innerWidth;
+      // Ignore mobile URL-bar height-only resizes near the bottom so the last frame doesn't bounce.
+      if (Math.abs(w - lastWidth) < 2 && target >= 0.94) return;
+      lastWidth = w;
+      onScroll();
     };
     function paint(t: number) {
       raf = 0;
@@ -447,14 +476,14 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     }
     onScroll();
     if (!raf) raf = requestAnimationFrame(paint);
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       active = false;
       clearTimeout(warmTimer);
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", onResize);
     };
   }, [screen, opening, motionOff, locked]);
   return (
