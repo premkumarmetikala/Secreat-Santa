@@ -78,9 +78,9 @@ export function Film({ screen, opening }) {
     const redraw = () => {
       if (active && !raf) raf = requestAnimationFrame(paint);
     };
-    const get = (i: number, preview = false) => {
+    const get = (i: number, preview = false, hd = true) => {
       if (i < 0 || i >= frames.length) return;
-      const src = hdSource(i);
+      const src = hd && hdSource(i);
       if (src && !sharp.has(i)) {
         const image = new Image();
         image.decoding = "async";
@@ -90,7 +90,7 @@ export function Film({ screen, opening }) {
       }
       const image = sharp.get(i);
       if (image?.complete && image.naturalWidth) return image;
-      if (!src) {
+      if (hd && !src) {
         const loading = loadSection(i);
         if (loading && !watching.has(loading)) {
           watching.add(loading);
@@ -105,6 +105,7 @@ export function Film({ screen, opening }) {
       if (!cache.has(i)) {
         const img = new Image();
         img.decoding = "async";
+        img.onload = redraw;
         img.src = "data:image/webp;base64," + frames[i];
         cache.set(i, img);
       }
@@ -113,42 +114,35 @@ export function Film({ screen, opening }) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     let drawn: HTMLImageElement;
-    const touch = matchMedia("(pointer: coarse)");
-    let atEnd = false,
-      previousMax = 0,
-      direction = 1;
+    let direction = 1,
+      lastTime = 0,
+      lastMove = 0,
+      settle = 0;
     const onScroll = () => {
-      if (!raf && active && screen === "home")
-        raf = requestAnimationFrame(paint);
+      if (!active || screen !== "home") return;
       const root = document.documentElement;
       const max = Math.max(1, root.scrollHeight - root.clientHeight);
-      if (
-        atEnd &&
-        screen === "home" &&
-        max !== previousMax &&
-        window.scrollY > 0
-      ) {
-        window.scrollTo({ top: max, behavior: "instant" });
-      }
-      previousMax = max;
-      const remaining = max - window.scrollY;
-      // Hold the closed box through toolbar changes and small overscroll rebounds.
-      atEnd =
-        remaining <=
-        (atEnd ? Math.min(130, max * 0.12) : Math.min(50, max * 0.05));
-      target = atEnd ? 1 : clamp(window.scrollY / max);
+      target = clamp(scrollY / max);
+      lastMove = performance.now();
+      clearTimeout(settle);
+      settle = window.setTimeout(redraw, 120);
+      redraw();
     };
     function paint(t: number) {
       raf = 0;
       if (!active) return;
       let i: number;
       if (screen === "home") {
-        pos = motionOff
-          ? [0, 60, 110][Math.round(target * 2)] / 110
-          : touch.matches || document.activeElement?.matches(".claim input")
-            ? target
-            : pos + (target - pos) * 0.22;
+        const dt = lastTime ? Math.min(80, t - lastTime) : 80;
+        lastTime = t;
+        const immediate =
+          motionOff || document.activeElement?.matches(".claim input");
+        if (motionOff) pos = [0, 60, 110][Math.round(target * 2)] / 110;
+        else if (immediate || Math.abs(target - pos) < 0.0005) pos = target;
+        else pos += (target - pos) * (1 - Math.exp(-dt / 54));
         i = Math.round(pos * 110);
+        // Never make input visibility or the captions wait on image decoding.
+        if (i !== last) syncTitles(i);
       } else if (screen === "lobby") i = 64;
       else if (screen === "draw" || screen === "finale") {
         i = opening
@@ -158,7 +152,12 @@ export function Film({ screen, opening }) {
             : Math.min(144, 110 + Math.floor((t - start) * 0.025));
       } else i = 191;
       if (i !== last) direction = i < last ? -1 : 1;
-      const img = get(i, true);
+      const moving =
+        screen === "home" &&
+        !motionOff &&
+        t - lastMove < 110 &&
+        Math.abs(pos - target) > 0.001;
+      const img = get(i, true, !moving || !!hdSource(i));
       if ((img !== drawn || i !== last) && img?.complete && img.naturalWidth) {
         if (img !== drawn) {
           drawn = img;
@@ -168,12 +167,12 @@ export function Film({ screen, opening }) {
         c.dataset.sourceFrame = String(img === sharp.get(i) ? i : previews[i]);
         last = i;
         c.dataset.frame = String(i);
-        if (screen === "home") syncTitles(i);
       }
 
       for (let j = 1; j <= 3; j++) {
         const next = i + j * direction;
-        if (screen !== "home" || next <= 110) get(next);
+        if (screen !== "home") get(next);
+        else if (next <= 110) get(next, true, !moving || !!hdSource(next));
       }
       for (const key of sharp.keys())
         if (Math.abs(i - key) > 4) sharp.delete(key);
@@ -181,7 +180,6 @@ export function Film({ screen, opening }) {
         if (Math.abs(i - key) > 7) cache.delete(key);
       if (
         (screen === "home" && !motionOff && Math.abs(pos - target) > 0.0002) ||
-        last !== i ||
         ((screen === "draw" || screen === "finale") &&
           i < (opening ? 191 : 144))
       )
@@ -193,6 +191,7 @@ export function Film({ screen, opening }) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       active = false;
+      clearTimeout(settle);
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
@@ -218,19 +217,45 @@ export function Film({ screen, opening }) {
 }
 
 export function Journey({ offline, M, startDemo, claim, busy, hasSaved }) {
+  const ride = useRef(0);
+  function cancelRide() {
+    cancelAnimationFrame(ride.current);
+    ride.current = 0;
+  }
+  useEffect(() => {
+    const events = [
+      "wheel",
+      "touchstart",
+      "pointerdown",
+      "keydown",
+      "pagehide",
+    ];
+    events.forEach((name) =>
+      window.addEventListener(name, cancelRide, { passive: true }),
+    );
+    return () => {
+      cancelRide();
+      events.forEach((name) => window.removeEventListener(name, cancelRide));
+    };
+  }, []);
   function advance() {
-    const frame = Number(document.querySelector("canvas")?.dataset.frame || 0);
-    const next = [60, 110].find((n) => n > frame + 3) ?? 110;
-    scrollTo({
-      top:
-        ((document.documentElement.scrollHeight -
-          document.documentElement.clientHeight) *
-          next) /
-        110,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
+    cancelRide();
+    const start = performance.now(),
+      from = window.scrollY,
+      root = document.documentElement;
+    const span = () => Math.max(1, root.scrollHeight - root.clientHeight);
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : Math.max(500, 3900 * (1 - from / span()));
+    function step(t: number) {
+      const u = duration ? clamp((t - start) / duration) : 1;
+      scrollTo({
+        top: from + (span() - from) * u * u * (3 - 2 * u),
+        behavior: "instant",
+      });
+      if (u < 1) ride.current = requestAnimationFrame(step);
+    }
+    step(start);
   }
 
   React.useLayoutEffect(() => {

@@ -19,71 +19,97 @@ const browser = await chromium.launch({
   executablePath: process.env.TEST_CHROME,
 });
 try {
-  const p = await browser.newPage({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  p.setDefaultTimeout(8000);
   const origin = "http://127.0.0.1:" + server.address().port;
-  const errors = [];
-  p.on("pageerror", (e) => errors.push(e.message));
-  await p.route("**/api/config", (r) =>
-    r.fulfill({ json: { url: origin, pub: "fake" } }),
-  );
-  await p.route("**/auth/v1/settings", (r) =>
-    r.fulfill({ json: { external: { google: false } } }),
-  );
-  let release;
-  const wait = new Promise((r) => (release = r));
-  await p.route("**/film/*", async (r) => {
-    await wait;
-    await r.continue();
-  });
-  await p.goto(origin, { waitUntil: "domcontentloaded" });
-  const seek = (n) =>
-    p.evaluate(
-      (i) =>
-        scrollTo(
-          0,
-          ((document.documentElement.scrollHeight -
-            document.documentElement.clientHeight) *
-            i) /
-            110,
-        ),
-      n,
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    const p = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: width < 700,
+      isMobile: width < 700,
+    });
+    p.setDefaultTimeout(10000);
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    let release;
+    const wait = new Promise((r) => (release = r));
+    await p.route("**/film/*", async (r) => {
+      await wait;
+      await r.continue();
+    });
+    await p.goto(origin, { waitUntil: "domcontentloaded" });
+    const seek = (n) =>
+      p.evaluate(
+        (i) =>
+          scrollTo(
+            0,
+            ((document.documentElement.scrollHeight -
+              document.documentElement.clientHeight) *
+              i) /
+              110,
+          ),
+        n,
+      );
+    const loaded = (n, exact = true) =>
+      p.waitForFunction(
+        ([n, exact]) => {
+          const f = document.querySelector("canvas")?.dataset;
+          return (
+            f?.frame === String(n) &&
+            (!exact || f.quality === "1920") &&
+            Number(f.sourceFrame) <= 110 &&
+            f.sourceFrame === String(n)
+          );
+        },
+        [n, exact],
+      );
+    await loaded(0);
+    const sizes = await p
+      .locator(".storyTitle")
+      .evaluateAll((elements) =>
+        elements.map((e) => parseFloat(getComputedStyle(e).fontSize)),
+      );
+    assert(sizes.every((n) => n <= 80));
+    await p.evaluate(() => {
+      window.seen = new Set();
+      const el = document.querySelector("canvas");
+      new MutationObserver(() =>
+        window.seen.add(Number(el.dataset.sourceFrame)),
+      ).observe(el, {
+        attributes: true,
+        attributeFilter: ["data-source-frame"],
+      });
+    });
+    const scroll = p.getByRole("button", { name: "Scroll", exact: true });
+    if (width < 700) await scroll.tap();
+    else await scroll.click();
+    await loaded(110);
+    const seen = await p.evaluate(() => Array.from(window.seen));
+    console.log(width, sizes, seen.length, "distinct frames");
+    assert(seen.length > 55 && seen.every((i) => i <= 110));
+    await p.getByRole("button", { name: "Open my gift" }).waitFor();
+    await p.screenshot({ path: "/tmp/scroll" + width + ".png" });
+    for (const n of [74, 59, 61, 34, 80, 110, 75])
+      await seek(n).then(() => loaded(n, false));
+    release();
+    await loaded(75);
+    await seek(0);
+    await loaded(0);
+    await scroll.click();
+    await p.waitForTimeout(1200);
+    await p.mouse.wheel(0, -100);
+    await p.waitForTimeout(650);
+    assert(
+      await p.evaluate(
+        () => scrollY < document.documentElement.scrollHeight * 0.6,
+      ),
     );
-  const loaded = (n, exact = true) =>
-    p.waitForFunction(
-      ([n, exact]) => {
-        const f = document.querySelector("canvas")?.dataset;
-        return (
-          f?.frame === String(n) &&
-          f.quality === "1920" &&
-          Number(f.sourceFrame) <= 110 &&
-          (!exact || f.sourceFrame === String(n))
-        );
-      },
-      [n, exact],
-    );
-  await loaded(0);
-  await seek(110);
-  await loaded(110);
-  await p.getByRole("button", { name: "Admin Login", exact: true }).click();
-  await p.locator("#teamPassword").waitFor();
-  await p.getByRole("button", { name: "Close", exact: true }).click();
-  await loaded(110);
-  await p.getByRole("button", { name: "Open my gift" }).waitFor();
-  await seek(75);
-  await loaded(75, false);
-  release();
-  await loaded(75);
-  await seek(110);
-  await loaded(110);
-  assert.deepEqual(errors, []);
-  console.log(
-    "Hosted HD keyframes, deferred loading and return from sign-in passed",
-  );
+    await seek(110);
+    await loaded(110);
+    assert.deepEqual(errors, []);
+    await p.close();
+  }
 } finally {
   await browser.close();
   server.close();

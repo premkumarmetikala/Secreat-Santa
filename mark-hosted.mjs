@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { readFileSync, writeFileSync } from "node:fs";
 const path = "dist/index.html";
 const html = readFileSync(path, "utf8").replace(
@@ -12,8 +13,8 @@ if (
 )
   throw Error("Private key marker in client");
 
-// The offline HTML carries the entire preview film. On Vercel, keep only
-// native-resolution keyframes inline so the page can start before all 192 load.
+// Keep every scroll frame available before the first gesture, even on a
+// cold connection. Hold full detail on the opening, midpoint and gift.
 const offline = readFileSync("film.bin", "utf8");
 if (!html.includes(offline)) throw Error("Could not locate the embedded film");
 const frames = [];
@@ -29,9 +30,16 @@ for (let section = 0; section < 24; section++) {
       throw Error("Invalid film section " + section);
     const i = frames.length;
     frames.push(
-      i % 8 === 0 || [60, 110, 144, 191].includes(i)
+      [0, 60, 110, 144, 191].includes(i)
         ? pack.toString("base64", offset, end)
-        : "",
+        : i < 110 || i % 8 === 0
+          ? (
+              await sharp(pack.subarray(offset, end))
+                .resize(896)
+                .webp({ quality: 70, effort: 3 })
+                .toBuffer()
+            ).toString("base64")
+          : "",
     );
     offset = end;
   }
