@@ -193,20 +193,20 @@ function syncDoorMusic(enabled: boolean, pos: number) {
     stopDoorMusic(0.1);
     return;
   }
-  // Only play & gradually align door music when entering the doorway section (~frame 52..108).
-  if (pos < 0.48 || pos > 0.98) {
+  // Only play & gradually align door music when the doors actually crack open (~frame 72..106).
+  if (pos < 0.65 || pos > 0.97) {
     if (filmAudio.doorActive) stopDoorMusic(0.18);
     return;
   }
   const now = ctx.currentTime;
-  const p = clamp((pos - 0.48) / 0.5);
-  const targetGain = Math.sin(p * Math.PI) * 0.52;
+  const p = clamp((pos - 0.65) / 0.32);
+  const targetGain = Math.sin(p * Math.PI) * 0.55;
   if (!filmAudio.doorActive || !filmAudio.doorSrc || !filmAudio.doorGain) {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
-    src.loopStart = 3.3;
-    src.loopEnd = Math.min(6.9, Math.max(4.5, buffer.duration - 4.5));
+    src.loopStart = 4.5;
+    src.loopEnd = Math.min(6.9, Math.max(5.2, buffer.duration - 4.5));
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.setValueAtTime(5200, now);
