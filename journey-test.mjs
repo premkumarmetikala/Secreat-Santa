@@ -51,6 +51,14 @@ try {
     await p.screenshot({ path: "/tmp/focus-" + width + ".png" });
     assert.equal(await p.locator(".nextActions .claim button").count(), 1);
     assert.equal(await p.locator('.claim [data-action="primary"]').count(), 1);
+    const fills = await p
+      .locator("nav button")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => getComputedStyle(n).backgroundColor),
+      );
+    assert.equal(fills.length, 3);
+    assert.equal(new Set(fills).size, 1);
+    assert.notEqual(fills[0], "rgba(0, 0, 0, 0)");
     const admin = p.locator("nav .guide");
     assert(
       await admin.evaluate((el) => {

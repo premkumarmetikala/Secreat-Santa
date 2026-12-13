@@ -83,6 +83,11 @@ try {
   );
   await guest.waitForTimeout(400);
   await guest.screenshot({ path: "/tmp/returning.png" });
+  assert.equal(
+    await guest.locator(".journey").getByText("Saved exchanges").count(),
+    0,
+  );
+  await click(guest, "How to play");
   await click(guest, "Saved exchanges");
   await guest.waitForTimeout(400);
   await guest.screenshot({ path: "/tmp/saved.png" });

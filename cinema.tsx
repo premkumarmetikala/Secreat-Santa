@@ -11,7 +11,6 @@ import {
   Play,
   ChevronDown,
   CircleHelp,
-  History,
 } from "lucide-react";
 
 const captions = [
@@ -216,7 +215,7 @@ export function Film({ screen, opening }) {
   );
 }
 
-export function Journey({ offline, M, startDemo, claim, busy, hasSaved }) {
+export function Journey({ offline, M, startDemo, claim, busy }) {
   const ride = useRef(0);
   function cancelRide() {
     cancelAnimationFrame(ride.current);
@@ -367,15 +366,6 @@ export function Journey({ offline, M, startDemo, claim, busy, hasSaved }) {
               </Action>
             </form>
             <div className="giftUtilities">
-              {hasSaved && (
-                <button
-                  className="instructions"
-                  onClick={() => M("Saved exchanges")}
-                >
-                  <History />
-                  Saved exchanges
-                </button>
-              )}
               <button className="instructions" onClick={() => M("How to play")}>
                 <CircleHelp size={15} /> How to play
               </button>

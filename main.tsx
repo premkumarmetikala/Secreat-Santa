@@ -11,6 +11,7 @@ import {
 } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  History,
   Hand,
   Gift,
   Plus,
@@ -852,10 +853,7 @@ function App() {
               transition={{ duration: reduced ? 0 : 0.18 }}
             >
               {screen === "home" ? (
-                <Journey
-                  hasSaved={saved.length > 0}
-                  {...{ offline, M, startDemo, claim, busy }}
-                />
+                <Journey {...{ offline, M, startDemo, claim, busy }} />
               ) : (
                 <>
                   <button
@@ -1047,6 +1045,15 @@ function App() {
                       Follow your private link or enter your code, then choose{" "}
                       <strong>Open my gift</strong>.
                     </p>
+                    {saved.length > 0 && (
+                      <Action
+                        priority="utility"
+                        onClick={() => M("Saved exchanges")}
+                      >
+                        <History size={16} />
+                        Saved exchanges
+                      </Action>
+                    )}
                   </div>
                 </section>
                 <section>

@@ -1433,9 +1433,6 @@ nav .flake svg {
   stroke-width: 1.6;
 }
 .guide {
-  border: 1px solid #ffffff1c;
-}
-.guide {
   padding: 0 15px;
 }
 .guide svg {
@@ -1641,8 +1638,8 @@ header nav {
   backdrop-filter: blur(14px) saturate(145%) brightness(0.78);
   -webkit-backdrop-filter: blur(14px) saturate(145%) brightness(0.78);
 }
-header nav .flake,
-header nav .guide {
+header nav button {
+  background: #ffffff16;
   border: 0;
   border-radius: 999px;
   height: 44px;
@@ -1659,7 +1656,6 @@ header nav .flake svg {
 header nav .guide {
   font: 680 13px N;
   padding: 0 15px;
-  background: #ffffff16;
 }
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
@@ -2522,10 +2518,9 @@ button.utilityAction:focus-visible {
     padding-inline: 8px;
   }
 }
+header nav .flake,
 header nav .music {
   width: 44px;
-  background: none;
-  border: 0;
 }
 .nextActions button.instructions {
   display: flex;
@@ -2751,6 +2746,10 @@ button.utilityAction,
   justify-content: center;
   margin: 12px 0 -8px;
 }
+.guideSteps .utilityAction {
+  margin: 4px 0 -6px -12px;
+}
+.guideSteps .utilityAction,
 .guideFooter .utilityAction {
   gap: 8px;
   color: var(--tint);
@@ -2861,5 +2860,11 @@ button.utilityAction,
   body input:focus-visible,
   .claim:focus-within {
     outline: 2px solid Highlight;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .experience header nav button:enabled:hover {
+    background-color: #ffffff30;
   }
 }
