@@ -70,14 +70,89 @@ const previews = frames.map((_, i) => {
   return 0;
 });
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
-let sharedAudio: HTMLAudioElement | null = null;
-let audioUnlocked = false;
-function getFilmAudio() {
-  if (!sharedAudio) {
-    sharedAudio = new Audio(filmAudioUrl);
-    sharedAudio.preload = "auto";
+type FilmAudioState = {
+  ctx: AudioContext | null;
+  gain: GainNode | null;
+  filter: BiquadFilterNode | null;
+  buffer: AudioBuffer | null;
+  loading: Promise<void> | null;
+  loopSrc: AudioBufferSourceNode | null;
+  unlocked: boolean;
+};
+const filmAudio: FilmAudioState = {
+  ctx: null,
+  gain: null,
+  filter: null,
+  buffer: null,
+  loading: null,
+  loopSrc: null,
+  unlocked: false,
+};
+function ensureAudioGraph() {
+  if (filmAudio.ctx || typeof window === "undefined") return;
+  const AC = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AC) return;
+  const ctx: AudioContext = new AC();
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 2800;
+  filter.Q.value = 0.6;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  filmAudio.ctx = ctx;
+  filmAudio.filter = filter;
+  filmAudio.gain = gain;
+  filmAudio.loading = fetch(filmAudioUrl)
+    .then((r) => r.arrayBuffer())
+    .then((ab) => ctx.decodeAudioData(ab))
+    .then((buf) => {
+      filmAudio.buffer = buf;
+      startAmbientLoop();
+    })
+    .catch(() => {});
+}
+function startAmbientLoop() {
+  const { ctx, buffer, filter, loopSrc, unlocked } = filmAudio;
+  if (!ctx || !buffer || !filter || loopSrc || !unlocked) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+  src.loopStart = 0.4;
+  src.loopEnd = Math.min(8.4, Math.max(2, buffer.duration - 3.4));
+  src.connect(filter);
+  src.start(0, src.loopStart);
+  filmAudio.loopSrc = src;
+}
+function updateAmbientAudio(enabled: boolean, gainTarget: number, freqTarget: number, tau = 0.22) {
+  const { ctx, gain, filter, unlocked } = filmAudio;
+  if (!ctx || !gain || !filter) return;
+  const now = ctx.currentTime;
+  if (!enabled || !unlocked || document.hidden) {
+    gain.gain.setTargetAtTime(0, now, 0.08);
+    return;
   }
-  return sharedAudio;
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  startAmbientLoop();
+  gain.gain.setTargetAtTime(gainTarget, now, tau);
+  filter.frequency.setTargetAtTime(freqTarget, now, tau);
+}
+function playGiftRevealAudio(enabled: boolean) {
+  const { ctx, buffer, unlocked } = filmAudio;
+  if (!enabled || !unlocked || !ctx || !buffer) return;
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const g = ctx.createGain();
+  const now = ctx.currentTime;
+  g.gain.setValueAtTime(0.01, now);
+  g.gain.linearRampToValueAtTime(0.85, now + 0.12);
+  g.gain.setTargetAtTime(0, now + 2.8, 0.25);
+  src.connect(g);
+  g.connect(ctx.destination);
+  const offset = Math.min(8.8, Math.max(0, buffer.duration - 3.2));
+  src.start(0, offset, Math.max(0.5, buffer.duration - offset));
 }
 export function Film({ screen, opening, locked = false, sound = true }) {
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -85,19 +160,37 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     soundRef = useRef(sound);
   soundRef.current = sound;
   useEffect(() => {
-    const audio = getFilmAudio();
-    audio.muted = !sound;
-    if (!sound) audio.pause();
-  }, [sound]);
+    if (!sound) updateAmbientAudio(false, 0, 2800, 0.08);
+    else if (filmAudio.unlocked) {
+      updateAmbientAudio(
+        true,
+        screen === "home" ? 0.24 : 0.18,
+        screen === "home" ? 3200 : 2600,
+        0.25,
+      );
+    }
+  }, [sound, screen]);
   useEffect(() => {
     const unlock = () => {
-      audioUnlocked = true;
-      const audio = getFilmAudio();
-      audio.muted = !soundRef.current;
-      if (soundRef.current && screen === "draw" && opening) {
-        audio.currentTime = 9;
-        audio.volume = 0.85;
-        audio.play().catch(() => {});
+      filmAudio.unlocked = true;
+      ensureAudioGraph();
+      if (filmAudio.ctx?.state === "suspended") {
+        filmAudio.ctx.resume().catch(() => {});
+      }
+      startAmbientLoop();
+      if (soundRef.current) {
+        updateAmbientAudio(
+          true,
+          screen === "home" ? 0.28 : 0.18,
+          screen === "home" ? 3600 : 2600,
+          0.25,
+        );
+      }
+    };
+    const onVis = () => {
+      if (document.hidden) updateAmbientAudio(false, 0, 2800, 0.06);
+      else if (soundRef.current && filmAudio.unlocked) {
+        updateAmbientAudio(true, screen === "home" ? 0.24 : 0.18, 3000, 0.3);
       }
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
@@ -105,23 +198,20 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     window.addEventListener("touchstart", unlock, { passive: true });
     window.addEventListener("wheel", unlock, { passive: true });
     window.addEventListener("film-audio-unlock", unlock);
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       window.removeEventListener("touchstart", unlock);
       window.removeEventListener("wheel", unlock);
       window.removeEventListener("film-audio-unlock", unlock);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [screen, opening]);
+  }, [screen]);
   useEffect(() => {
-    const audio = getFilmAudio();
-    if (soundRef.current && audioUnlocked && (screen === "draw" || screen === "finale") && opening) {
-      audio.muted = false;
-      audio.volume = 0.85;
-      audio.currentTime = 9;
-      audio.play().catch(() => {});
-    } else if (screen !== "home") {
-      audio.pause();
+    if ((screen === "draw" || screen === "finale") && opening) {
+      updateAmbientAudio(soundRef.current, 0.12, 2000, 0.18);
+      playGiftRevealAudio(soundRef.current);
     }
   }, [screen, opening]);
   useEffect(() => {
@@ -134,7 +224,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       last = -1,
       active = true,
       warmTimer = 0,
-      pauseTimer = 0,
       start = performance.now(),
       prevTime = 0,
       target = locked && screen === "home" ? 1 : 0,
@@ -196,21 +285,11 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         }
         i = Math.round(pos * 110);
         syncTitles(pos * 110);
-        if (soundRef.current && audioUnlocked && !locked) {
-          const audio = getFilmAudio();
-          const targetTime = ((pos * 110) / 192) * 12;
-          if (Math.abs(pos - target) > 0.002) {
-            clearTimeout(pauseTimer);
-            audio.muted = false;
-            audio.volume = 0.72;
-            if (Math.abs(audio.currentTime - targetTime) > 0.35) {
-              audio.currentTime = targetTime;
-            }
-            if (audio.paused) audio.play().catch(() => {});
-            pauseTimer = window.setTimeout(() => {
-              if (active) audio.pause();
-            }, 260);
-          }
+        if (soundRef.current && filmAudio.unlocked && !locked) {
+          const motion = clamp(Math.abs(target - pos) * 14);
+          const gainTarget = 0.22 + motion * 0.42;
+          const freqTarget = 2800 + pos * 3400 + motion * 8500;
+          updateAmbientAudio(true, gainTarget, freqTarget, motion > 0.05 ? 0.14 : 0.45);
         }
       } else if (screen === "invitation") i = 110;
       else if (screen === "lobby") i = 64;
@@ -261,7 +340,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     return () => {
       active = false;
       clearTimeout(warmTimer);
-      clearTimeout(pauseTimer);
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
