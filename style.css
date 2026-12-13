@@ -43,9 +43,6 @@ select {
 button {
   transition: transform 0.28s var(--ease), background 0.28s var(--ease), border-color 0.28s var(--ease), opacity 0.28s var(--ease), box-shadow 0.28s var(--ease), scale 0.22s var(--ease);
 }
-button:active {
-  scale: 0.96;
-}
 button:focus-visible,
 a:focus-visible {
   outline: 3px solid #ecaa45;
@@ -206,10 +203,6 @@ header {
   margin-bottom: 12px;
   background: #103d37e0;
 }
-.round:hover,
-.back:hover {
-  background: #ffffff32;
-}
 main,
 .page,
 .hero,
@@ -282,6 +275,9 @@ em {
   gap: 13px;
 }
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 56px;
   border-radius: 18px;
@@ -294,11 +290,6 @@ em {
     0 7px 18px #36101826;
   transition: all 0.25s;
   position: relative;
-}
-.btn:hover {
-  color: white;
-  filter: brightness(1.1);
-  translate: 0 -2px;
 }
 .btn svg:not([class*="size-"]) {
   width: 21px;
@@ -315,16 +306,13 @@ em {
   width: 18px;
   opacity: 0.75;
 }
-.btn.glass,
-.btn.glass:hover {
+.btn.glass {
   background: #ffffff16;
   border: 1px solid #ffffff60;
   backdrop-filter: blur(18px);
 }
 .btn.demo,
-.btn.demo:hover,
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   background: none;
   color: var(--gold);
   border: none;
@@ -335,8 +323,7 @@ em {
 .btn.demo svg:not([class*="size-"]) {
   width: 15px;
 }
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   color: var(--ink);
 }
 .resume {
@@ -526,9 +513,6 @@ p {
   top: 16px;
   background: #153a300d;
 }
-.close:hover {
-  background: #123c3222;
-}
 form {
   align-items: stretch;
   gap: 15px;
@@ -625,10 +609,6 @@ select {
   width: 100%;
   filter: drop-shadow(0 10px 16px #0003);
   transition: 0.3s;
-}
-.gift:hover {
-  transform: translateY(-11px) rotate(5deg);
-  filter: drop-shadow(0 0 18px #ffca6455);
 }
 .tree {
   width: 200px;
@@ -915,19 +895,10 @@ header button {
   font-size: 13px;
   font-weight: 550;
 }
-.round:hover,
-.soft:hover,
-.back:hover {
-  background: #fff2;
-}
 .quick {
   font-size: 14px;
   margin-right: 18px;
   min-height: 44px;
-}
-.quick:hover,
-footer button:hover {
-  color: var(--gold);
 }
 .words {
   position: absolute;
@@ -973,7 +944,7 @@ h2,
   letter-spacing: -0.047em;
 }
 h1 {
-  font-size: clamp(72px, min(9.4vw, 15.3vh), 175px);
+  font-size: clamp(72px, min(9.4vw, 15.3vh), 80px);
   line-height: 0.88;
   text-shadow: 0 3px 32px #100c0ac7;
   color: #fffaf1;
@@ -1020,8 +991,7 @@ footer button,
 }
 .lead,
 .btn,
-.btn.gold,
-.btn:hover {
+.btn.gold {
   background: linear-gradient(115deg, #fff5df, #f4d6a3);
   color: #281908;
   border: 1px solid #ffedcc;
@@ -1032,14 +1002,6 @@ footer button,
 .lead svg {
   width: 19px;
   transition: transform 0.35s;
-}
-.lead:hover svg {
-  transform: translateX(5px);
-}
-.lead:hover,
-.btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 30px #ffcf8155;
 }
 .soft {
   background: #140d0b78;
@@ -1135,8 +1097,7 @@ footer svg {
 .tools svg,
 .invite svg,
 .add,
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   color: var(--gold);
 }
 .timer,
@@ -1184,8 +1145,7 @@ small,
 .add {
   border-color: #fff3;
 }
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   border: 0;
   box-shadow: none;
   background: none;
@@ -1224,7 +1184,7 @@ select option {
   width: min(800px, 94vw);
 }
 .cinema h2 {
-  font: 500 clamp(46px, 6vw, 96px)/1 F;
+  font: 500 clamp(46px, 6vw, 80px)/1 F;
   text-shadow: 0 3px 24px #180c06;
 }
 .end .btn {
@@ -1361,7 +1321,7 @@ select option {
     min-height: 40px;
   }
   h1 {
-    font-size: 15.4vw;
+    font-size: min(15.4vw, 80px);
     line-height: 0.96;
   }
   .words {
@@ -1537,9 +1497,6 @@ header nav button {
   border-radius: 40px;
   min-width: 44px;
 }
-header nav button:hover {
-  background: #ffffff14;
-}
 nav .flake {
   color: #ffdea5;
 }
@@ -1548,32 +1505,11 @@ nav .flake svg {
   height: 27px;
   stroke-width: 1.6;
 }
-.guide,
-.audioSwap {
-  border: 1px solid #ffffff1c;
-}
 .guide {
   padding: 0 15px;
 }
 .guide svg {
   width: 18px;
-}
-header .audioSwap {
-  display: inline-grid;
-  gap: 0;
-}
-.audioSwap svg {
-  grid-area: 1/1;
-  width: 20px;
-  transition:
-    opacity 0.25s ease-in-out,
-    filter 0.25s ease-in-out,
-    transform 0.25s ease-in-out;
-}
-.audioSwap svg[aria-hidden="true"] {
-  opacity: 0;
-  filter: blur(2px);
-  transform: scale(0.25);
 }
 .journey {
   display: grid;
@@ -1591,7 +1527,7 @@ header .audioSwap {
 h2.storyTitle {
   align-self: start;
   margin-top: 19svh;
-  font: 500 min(6.3vw, 10svh)/0.96 F;
+  font: 500 min(6.3vw, 10svh, 80px)/0.96 F;
   letter-spacing: -0.044em;
   max-width: 91vw;
 }
@@ -1792,9 +1728,8 @@ header nav {
   backdrop-filter: blur(14px) saturate(145%) brightness(0.78);
   -webkit-backdrop-filter: blur(14px) saturate(145%) brightness(0.78);
 }
-header nav .flake,
-header nav .audioSwap,
-header nav .guide {
+header nav button {
+  background: #ffffff16;
   border: 0;
   border-radius: 999px;
   height: 44px;
@@ -1808,9 +1743,6 @@ header nav .flake {
 }
 header nav .flake svg {
   transition: transform 0.4s;
-}
-header nav .flake:hover svg {
-  transform: rotate(30deg);
 }
 header nav .guide {
   font: 680 13px N;
@@ -1862,20 +1794,6 @@ header nav button:active {
   border: 1px solid #fff9;
   color: white;
   backdrop-filter: blur(14px);
-}
-.nextActions .soft:hover {
-  background: #34251ce6;
-  border-color: white;
-  transform: translateY(-2px);
-}
-.nextActions .lead:hover,
-.btn:not(.plain):enabled:hover {
-  filter: brightness(1.09);
-  transform: translateY(-2px);
-}
-.nextActions button:active,
-.btn:enabled:active {
-  transform: scale(0.97);
 }
 .nextActions button:focus-visible,
 header nav button:focus-visible {
@@ -1971,9 +1889,8 @@ header nav button:focus-visible {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .experience nav .flake:hover svg,
   .experience nav .flake:focus-visible svg {
-    animation: snow-spin 2.4s linear infinite;
+    animation: snow-spin 1.1s linear infinite;
   }
 }
 .home {
@@ -1999,8 +1916,7 @@ header nav button:focus-visible {
 }
 .claim label,
 .claim label svg,
-.organizer button,
-.under {
+.organizer button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2023,6 +1939,7 @@ header nav button:focus-visible {
   color: #f9efe3c9;
 }
 .claim input:focus {
+  box-shadow: none;
   outline: none;
 }
 .claim:focus-within {
@@ -2255,4 +2172,1014 @@ header nav button:focus-visible {
 .swashM {
   margin-left: 0.03em;
   margin-right: 0.08em;
+}
+html:has(.experience.home) {
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
+}
+.home main {
+  height: auto;
+}
+.journey .nextActions:has(.claim) {
+  bottom: calc(
+    var(--keyboard, 0px) + max(8px, env(safe-area-inset-bottom), 1.5svh)
+  );
+}
+
+.organizer .auth button {
+  min-height: 44px;
+  transition: transform 0.16s ease-out;
+}
+.organizer .auth input {
+  font-size: 16px;
+}
+.auth .google {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff10;
+  border: 1px solid #fff3;
+  border-radius: 24px;
+  color: white;
+  min-height: 48px;
+}
+.auth .divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fffb;
+  font-size: 14px;
+}
+.auth .divider:before,
+.auth .divider:after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #fff2;
+}
+.auth .links {
+  display: flex;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+}
+@media (prefers-reduced-motion: reduce) {
+}
+
+.sheet.teamSheet {
+  animation: none;
+  overscroll-behavior: contain;
+  background: linear-gradient(150deg, #392b25ed, #161318f5);
+  backdrop-filter: blur(30px) saturate(135%);
+  scroll-padding: 20px;
+}
+.sheet.teamSheet h2 {
+  margin: 0;
+  font: 600 clamp(30px, 6vw, 36px)/1.04 F;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.teamSheet .auth {
+  gap: 12px;
+}
+.teamSheet .auth p,
+.inbox p {
+  margin: 0 0 6px;
+  color: #e4d7cd;
+}
+.teamSheet label {
+  font: 600 14px N;
+}
+.teamSheet .auth input {
+  height: 48px;
+  margin-top: 6px;
+  border-radius: 14px;
+  background: #0e09084a;
+  border: 1px solid #fff3;
+  color: #fff;
+  padding-inline: 14px;
+}
+.teamSheet input:focus-visible {
+  outline: 2px solid #ebca91;
+  outline-offset: 1px;
+}
+.passField > div {
+  position: relative;
+}
+.teamSheet .passField input {
+  padding-right: 50px;
+}
+.passField button {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 44px;
+  color: #efdecc;
+}
+.teamSheet .forgot {
+  align-self: flex-end;
+  margin: -11px 0;
+  color: #ffdc9f;
+}
+.switchAuth {
+  text-align: center;
+  color: #ddd0c3;
+}
+.switchAuth button {
+  display: inline-flex;
+  color: #ffdc9f;
+  padding-inline: 5px;
+}
+.teamSheet .auth [role="alert"] {
+  color: #ffbfb2;
+}
+.teamSheet .inbox {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.inbox svg {
+  color: #ffdba6;
+}
+.inbox strong {
+  max-width: 100%;
+}
+.inbox .btn {
+  width: 100%;
+}
+.grab {
+  display: none;
+}
+@media (max-width: 640px) {
+  .sheet.teamSheet {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    padding: 32px 20px max(16px, env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+    max-height: 96dvh;
+  }
+  .grab {
+    position: absolute;
+    top: 0;
+    left: 18%;
+    width: 64%;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+  }
+  .grab:before {
+    content: "";
+    width: 40px;
+    height: 5px;
+    border-radius: 8px;
+    background: #fff5;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .sheet.teamSheet {
+    background: #251d1b;
+    backdrop-filter: none;
+  }
+}
+.sheet.teamSheet:has(.account) {
+  width: min(420px, calc(100% - 28px));
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  border-radius: 28px;
+  padding: 28px 30px 20px;
+  border-color: #fff2;
+  background: linear-gradient(145deg, #282422f7, #141414f5);
+  box-shadow:
+    inset 0 1px #ffffff0a,
+    0 16px 50px #1009034a;
+}
+.teamSheet:has(.account) .close {
+  width: 36px;
+  height: 36px;
+  top: 10px;
+  right: 10px;
+  border: none;
+  background: none;
+  color: #ddd3c8;
+}
+.teamSheet:has(.account) .close svg {
+  width: 18px;
+}
+.teamSheet .account {
+  gap: 0;
+  font: 500 14px/1.45 N;
+}
+.accountMark {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #ffdfaa;
+  color: #412711;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  margin-bottom: 14px;
+}
+.sheet.teamSheet .account h2 {
+  font: 700 23px/1.22 N;
+  letter-spacing: -0.035em;
+  text-align: center;
+  padding: 0;
+}
+.account .auth > p {
+  margin: 6px 0 7px;
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.45;
+  font-size: 14px;
+  color: #c4bdb7;
+}
+.teamSheet .account .auth {
+  gap: 16px;
+}
+.account .methods {
+  display: flex;
+  gap: 10px;
+}
+.account .methods button {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #fff3;
+  background: #ffffff09;
+  border-radius: 13px;
+  font: 600 14px N;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.account .divider {
+  font-size: 12px;
+  color: #c1b9b1;
+}
+.account .auth input {
+  margin-top: 7px;
+  padding: 0 13px;
+  min-height: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border-color: #ffffff24;
+  background: #07060652;
+}
+.account .auth input::placeholder {
+  color: #a49e98;
+}
+.account .auth label {
+  font: 600 14px N;
+}
+.account .passwordRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.account .passwordRow .forgot {
+  position: static;
+  width: auto;
+  margin: -7px 0 0;
+  font: 550 13px N;
+  color: #f1d6ad;
+}
+.account .passField input {
+  padding-right: 44px;
+}
+.account .passField div button {
+  bottom: 1px;
+}
+.teamSheet .account .auth .btn {
+  margin: 4px 0 0;
+  border-radius: 13px;
+  background: #ffe0ad;
+  box-shadow: none;
+  color: #281c12;
+  font: 750 15px N;
+}
+.account .switchAuth {
+  margin-top: 18px;
+  padding-top: 9px;
+  border-top: 1px solid #ffffff19;
+  color: #c4beb8;
+}
+.account .switchAuth button {
+  min-height: 44px;
+}
+.account .inbox {
+  margin-top: 12px;
+}
+.account .inbox > svg {
+  display: none;
+}
+@media (max-width: 640px) {
+  .sheet.teamSheet:has(.account) {
+    top: auto;
+    width: 100%;
+    padding: 28px 22px max(12px, env(safe-area-inset-bottom));
+    border-radius: 26px 26px 0 0;
+  }
+  .accountMark {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 10px;
+  }
+  .teamSheet .account .auth {
+    gap: 13px;
+  }
+  .account .switchAuth {
+    margin-top: 14px;
+    padding-top: 6px;
+  }
+}
+
+:root {
+  --touch: 44px;
+  --tint: #ffdfa7;
+  --hairline: #fff2;
+  --muted: #d9cdc2;
+}
+.skipStory {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  transform: translateY(-200%);
+  z-index: 9;
+  background: #241a16;
+  color: white;
+  padding: 12px 16px;
+  border-radius: 14px;
+  pointer-events: auto;
+}
+.skipStory:focus-visible {
+  transform: none;
+  top: 96px;
+}
+body
+  :is(
+    button,
+    a,
+    input:where(:not(.claim input)),
+    textarea,
+    select
+  ):focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #201510;
+}
+.teamSheet h2:focus,
+.page:focus {
+  outline: none;
+}
+.organizer button,
+.tools button,
+.back,
+.teamSheet .close {
+  min-height: var(--touch);
+}
+.organizer .teamBack {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 14px;
+  margin: -5px 0 -6px;
+  gap: 3px;
+}
+.organizer:not(.account) :is(small, .summaryLine) {
+  color: var(--muted);
+  font: 500 14px/1.45 N;
+  overflow-wrap: anywhere;
+}
+.organizer .row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.organizer .row button:has(svg:only-child) {
+  min-width: 44px;
+}
+.organizer .playerInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 44px;
+  gap: 8px;
+}
+.organizer .playerInputs input {
+  margin: 0;
+  height: 46px;
+  font-size: 16px;
+}
+.organizer .playerInputs button {
+  width: 44px;
+  color: var(--muted);
+}
+.btn.supporting {
+  background: transparent;
+  color: var(--tint);
+  border: 1px solid #ffe2b244;
+  box-shadow: none;
+}
+.organizer .btn.saveDraft:disabled {
+  opacity: 0.72;
+  color: var(--muted);
+}
+.btn.erase {
+  background: #a82d3c;
+  color: white;
+  box-shadow: none;
+}
+.organizer .entry .row {
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.organizer .entry .row b {
+  flex: 1 1 96px;
+}
+.organizer .entry .code {
+  max-width: 100%;
+  white-space: normal;
+  word-spacing: 0.05em;
+  line-height: 1.6;
+}
+.organizer .entry .row button {
+  font-size: 14px;
+}
+.organizer .entry small {
+  display: block;
+}
+.organizer .entry .row button:first-child {
+  color: var(--tint);
+}
+.organizer .entry :is(small, b) {
+  overflow-wrap: anywhere;
+}
+.organizer .dangerLink {
+  margin-top: 6px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 10px;
+}
+.organizer .fields {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 12px;
+}
+.organizer .fields label {
+  min-width: 0;
+  width: 100%;
+  display: block;
+}
+.organizer .money {
+  display: flex;
+  align-items: center;
+}
+.organizer .fields .money input {
+  width: 100%;
+  min-width: 0;
+}
+.organizer .fields select {
+  flex: 0 0 52px;
+}
+.card :is(h2, .paper, .avatar),
+.sheet .paper,
+.sheet .btn {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.card .paper p,
+.sheet .paper {
+  white-space: pre-wrap;
+}
+.mission .track button {
+  min-height: 54px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.mission .tools {
+  margin-top: 6px;
+}
+@media (max-width: 440px) {
+  .organizer .playerInputs {
+    grid-template-columns: 1fr 44px;
+    gap: 6px;
+    padding: 10px 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .organizer .playerInputs input[type="email"] {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .organizer .playerInputs button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .organizer .playerInputs + .playerInputs {
+    margin-top: -14px;
+  }
+  .organizer .fields {
+    grid-template-columns: 1fr;
+  }
+  .organizer .fields input[type="date"] {
+    appearance: none;
+    min-height: 48px;
+  }
+}
+@media (max-width: 360px) {
+  .mission .track button {
+    font-size: 12px;
+  }
+  .organizer .entry {
+    padding: 10px;
+  }
+  .organizer .entry .code {
+    font-size: 13px;
+  }
+}
+
+button.utilityAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  min-height: 44px;
+  border: none;
+  border-radius: 0;
+  color: #fff6e6;
+  background: none;
+  box-shadow: none;
+  font: 550 13px N;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+button.utilityAction:focus-visible {
+  text-decoration: underline;
+}
+.nextActions .claim .lead {
+  margin: 0;
+}
+.nextActions .soft.btn {
+  background: #171310a8;
+  color: white;
+}
+@media (max-width: 360px) {
+  header nav .guide {
+    padding-inline: 9px;
+  }
+  header nav button.utilityAction {
+    padding-inline: 8px;
+  }
+}
+header nav .flake,
+header nav .music {
+  width: 44px;
+}
+.nextActions button.instructions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 44px;
+  color: #fff6e6;
+  font: 600 13px N;
+  text-shadow: 0 1px 4px #100900;
+}
+.nextActions button.instructions svg {
+  width: 15px;
+  height: 15px;
+}
+.present {
+  display: grid;
+  place-items: center;
+  left: 50%;
+  translate: -50% 0;
+  border: none;
+  background: none;
+  color: white;
+  touch-action: manipulation;
+}
+.tapHand {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #35180555;
+  border: 1px solid #fff9;
+}
+.tapHand:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid white;
+  border-radius: 50%;
+  animation: tapRing 2s ease-out infinite;
+}
+@keyframes tapRing {
+  to {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+.tapHint {
+  position: absolute;
+  top: calc(100% + 4svh);
+  width: 90vw;
+  text-shadow: 0 1px 6px #180b04;
+  font: 600 15px N;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tapHand:after {
+    animation: none;
+  }
+}
+.adminScreen {
+  min-height: 100svh;
+  background: #171411;
+}
+.adminScreen canvas,
+.adminScreen .veil {
+  display: none;
+}
+.adminScreen .adminContent {
+  display: block;
+  position: relative;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at top, #392a20, #161411 78%);
+  padding: max(22px, env(safe-area-inset-top), 5svh) 20px 40px;
+}
+.adminScreen .teamSheet {
+  position: relative;
+  margin: auto;
+  width: min(100%, 620px);
+  text-align: left;
+}
+.adminScreen .teamSheet:has(.account) {
+  max-width: 380px;
+}
+.adminScreen .teamSheet h2 {
+  font: 600 38px/1.1 F;
+  margin: 10px 0;
+}
+.adminScreen .account h2 {
+  text-align: center;
+}
+.adminReturn {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 14px N;
+  color: #ffe1ab;
+  margin-bottom: 14px;
+}
+.authSkeleton {
+  height: 210px;
+  background: repeating-linear-gradient(
+    transparent 0 23px,
+    #ffffff08 23px 70px
+  );
+  border-radius: 14px;
+}
+/* Shared control states. Hover never changes size or position. */
+:root {
+  --wash: rgb(255 238 208 / 0.1);
+  --edge: rgb(255 220 160 / 0.52);
+  --danger: #ffb2aa;
+}
+body button {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    filter 0.16s ease;
+}
+body button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+  filter: none;
+}
+body :is(button, a, input:not(.claim input), textarea, select):focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+body button:enabled:active {
+  filter: brightness(0.84);
+}
+body button[data-action]:enabled:active {
+  filter: brightness(0.84);
+}
+body :is(button, input, textarea, select) {
+  -webkit-tap-highlight-color: transparent;
+}
+body :is(input, textarea, select):user-invalid,
+.organizer .feedback[role="alert"] {
+  border-color: var(--danger);
+}
+.organizer .feedback[role="alert"] {
+  color: #ffd1cc;
+  background: #502326;
+  border: 1px solid #ffaaa245;
+}
+.sheet .close {
+  width: 44px;
+  height: 44px;
+  top: 15px;
+  right: 15px;
+}
+.sheet h2 {
+  line-height: 1.12;
+  margin-bottom: 22px;
+}
+.sheet .btn + .btn,
+.card > .btn + .btn {
+  margin-top: 12px;
+}
+.giftUtilities {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.giftUtilities .instructions,
+button.utilityAction,
+.adminReturn,
+.tools button,
+.organizer button:not(.btn, .entry, .dangerLink),
+.track button {
+  border-radius: 12px;
+}
+.giftUtilities button.instructions {
+  padding: 0 8px;
+}
+.guideSteps {
+  display: grid;
+  gap: 20px;
+}
+.guideSteps section {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 13px;
+  align-items: start;
+}
+.guideSteps svg,
+.exchangeRow svg {
+  width: 20px;
+  height: 20px;
+  color: var(--tint);
+  margin-top: 2px;
+}
+.guideSteps h3 {
+  font: 700 16px/1.4 N;
+  color: #fff6e6;
+  letter-spacing: 0;
+}
+.sheet .guideSteps p,
+.sheet .hostHint {
+  margin: 4px 0 0;
+  font: 500 14px/1.55 N;
+  color: var(--muted);
+}
+.sheet .hostHint {
+  border-top: 1px solid var(--hairline);
+  padding-top: 16px;
+  margin-top: 20px;
+}
+.sheet strong {
+  color: #fff1da;
+  font-weight: 660;
+}
+.guideFooter {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 -8px;
+}
+.guideSteps .utilityAction {
+  margin: 4px 0 -6px -12px;
+}
+.guideSteps .utilityAction,
+.guideFooter .utilityAction {
+  gap: 8px;
+  color: var(--tint);
+  font: 650 14px N;
+}
+.exchangeList {
+  display: grid;
+  gap: 12px;
+}
+.exchangeRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff09;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  min-height: 56px;
+  padding: 12px 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.exchangeRow svg:last-child {
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  body button:enabled:hover {
+    filter: brightness(1.13);
+  }
+  body button[data-action="primary"]:enabled:hover {
+    filter: brightness(1.06);
+  }
+  body button[data-action="secondary"]:enabled:hover,
+  .organizer button.entry:enabled:hover,
+  .exchangeRow:enabled:hover {
+    border-color: var(--edge);
+  }
+  body button[data-action="destructive"]:enabled:hover {
+    border-color: #ffc7ce;
+  }
+  body
+    :is(
+      .instructions,
+      .tools button,
+      .organizer button:not(.btn, .entry, .dangerLink),
+      .invite button,
+      .back,
+      .close,
+      .track button
+    ):enabled:hover {
+    color: var(--tint);
+  }
+  body .organizer :is(.dangerLink, .playerInputs button):enabled:hover {
+    color: var(--danger);
+  }
+  body .track button:enabled:hover b,
+  .claim:hover:not(:focus-within),
+  body
+    :is(input:not(.claim input), textarea, select):enabled:hover:not(
+      :focus,
+      :user-invalid
+    ) {
+    border-color: var(--edge);
+  }
+  body button.present:enabled:hover .tapHand {
+    border-color: white;
+  }
+  body button:enabled:hover:active,
+  body button[data-action]:enabled:hover:active {
+    filter: brightness(0.84);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .experience nav .flake:hover svg {
+    animation: snow-spin 0.8s linear infinite;
+  }
+}
+@media (max-width: 380px) {
+  .guideSteps {
+    gap: 15px;
+  }
+  .guideSteps section {
+    gap: 8px;
+  }
+  .giftUtilities {
+    gap: 0;
+  }
+  .giftUtilities button.instructions {
+    padding: 0 6px;
+  }
+}
+.teamSheet .auth input[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.teamSheet .auth #account-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  body button:focus-visible,
+  body input:focus-visible,
+  .claim:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .experience header nav button:enabled:hover {
+    color: var(--tint);
+  }
+}
+
+.adminScreen .adminContent:has(.account) {
+  display: flex;
+  justify-content: center;
+}
+.adminScreen .adminReturn,
+.organizer .teamBack {
+  color: var(--muted);
+}
+.account .emailAlternative {
+  color: var(--tint);
+  margin: -4px auto 0;
+  gap: 8px;
+  font: 600 14px N;
+}
+.account .textLink,
+.adminReturn,
+.organizer .teamBack,
+button.utilityAction {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  background: none;
+  border: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  body :is(.textLink, .adminReturn, .teamBack, .utilityAction):enabled:hover {
+    color: #ffe4b5;
+    text-decoration-color: currentColor;
+    background: transparent;
+    filter: none;
+  }
+}
+.account .passField:has(.forgot) {
+  margin-top: -5px;
+}
+.account .passField:has(.forgot) input {
+  margin-top: 0;
+}
+
+.organizer .money:focus-within {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+body .organizer .money :is(input, select):focus {
+  outline: none;
+  box-shadow: none;
+}
+.organizer .money select {
+  border-radius: 10px 0 0 10px;
+  border-right: 1px solid var(--hairline);
+}
+.organizer .money select:focus-visible {
+  color: var(--tint);
+  text-decoration: underline;
+}
+.organizer .money input {
+  appearance: textfield;
+}
+.organizer .money input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.organizer input:autofill {
+  -webkit-text-fill-color: #fff6e8;
+  box-shadow: inset 0 0 0 1000px #352e29;
+}
+.organizer .entry .inviteActions {
+  justify-content: flex-start;
+  gap: 4px 18px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 5px;
+  padding-top: 4px;
+}
+.organizer .entry .inviteActions button:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 500;
+}
+.organizer .entry .code {
+  color: var(--muted);
+}
+.organizer .entry[role="group"] {
+  padding-bottom: 6px;
+}
+.organizer .entry .copied {
+  color: #bce5c7;
+}
+@media (max-width: 480px) {
+  .organizer .fields {
+    grid-template-columns: 1fr;
+  }
+  .organizer .entry .inviteActions {
+    column-gap: 12px;
+  }
+}
+
+.fields > .budgetField {
+  min-width: 0;
+  flex: 1;
+}
+.fields > .budgetField > label {
+  width: auto;
 }

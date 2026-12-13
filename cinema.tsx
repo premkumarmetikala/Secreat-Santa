@@ -1,3 +1,4 @@
+import { Action } from "./button";
 import React, { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Signature } from "./signature";
@@ -22,7 +23,17 @@ const captions = [
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
 function syncTitles(i: number) {
   const story = document.querySelector<HTMLElement>(".journey");
-  if (story) story.dataset.finished = String(i >= 103);
+  if (story) {
+    const done = i >= 103 || (story.dataset.finished === "true" && i >= 99);
+    if (story.dataset.finished !== String(done)) {
+      const fromPrompt = story.querySelector(".scrollPrompt:focus-visible");
+      story.dataset.finished = String(done);
+      if (done && fromPrompt)
+        story
+          .querySelector<HTMLElement>(".claim input")
+          ?.focus({ preventScroll: true });
+    }
+  }
 
   document.querySelectorAll<HTMLElement>(".storyTitle").forEach((el, k) => {
     const [a, b, c, d] = captions[k];
@@ -47,6 +58,17 @@ import film from "./film.bin?raw";
 // @ts-ignore Vite embeds the synced video audio track for offline playback.
 import filmAudioUrl from "./film-audio.mp3";
 const frames: string[] = film.trim().split("\n");
+// A cold connection can still show the nearest available scene. Do not
+// cross the closed-box boundary on the home screen.
+const previews = frames.map((_, i) => {
+  if (frames[i]) return i;
+  for (let distance = 1; distance < frames.length; distance++) {
+    if (frames[i - distance]) return i - distance;
+    if (frames[i + distance] && (i > 110 || i + distance <= 110))
+      return i + distance;
+  }
+  return 0;
+});
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 let sharedAudio: HTMLAudioElement | null = null;
 let audioUnlocked = false;
@@ -226,7 +248,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       }
       if (
         (screen === "home" && !motionOff && Math.abs(pos - target) > 0.0002) ||
-        last !== i ||
         ((screen === "draw" || screen === "finale") &&
           i < (opening ? 191 : 144))
       )
@@ -270,7 +291,7 @@ export function Journey({
   startDemo,
   claim,
   busy,
-  last,
+  last = "",
   locked = false,
 }) {
   const autoRaf = useRef(0);
@@ -289,7 +310,10 @@ export function Journey({
     const startY = window.scrollY;
     const dist = endY - startY;
     if (Math.abs(dist) < 2) return;
-    const duration = Math.max(1200, Math.round((Math.abs(dist) / Math.max(1, endY)) * 3200));
+    const duration = Math.max(
+      1200,
+      Math.round((Math.abs(dist) / Math.max(1, endY)) * 3200),
+    );
     const t0 = performance.now();
     const cancel = () => {
       cancelAnimationFrame(autoRaf.current);
@@ -314,6 +338,31 @@ export function Journey({
     autoRaf.current = requestAnimationFrame(step);
   }
 
+  React.useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const panel = document.querySelector<HTMLElement>(".journey");
+    const fit = () => {
+      const typing = document.activeElement?.matches(".claim input");
+      const inset =
+        typing && viewport
+          ? Math.max(
+              0,
+              document.documentElement.clientHeight -
+                viewport.height -
+                viewport.offsetTop,
+            )
+          : 0;
+      panel?.style.setProperty("--keyboard", inset + "px");
+    };
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    document.addEventListener("focusout", fit);
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      document.removeEventListener("focusout", fit);
+    };
+  }, []);
   React.useLayoutEffect(() => {
     syncTitles(
       locked
@@ -348,6 +397,23 @@ export function Journey({
           ecret.
         </em>
       </h2>
+      {!offline && (
+        <button
+          className="skipStory"
+          onClick={() => {
+            scrollTo({
+              top: document.documentElement.scrollHeight,
+              behavior: "instant",
+            });
+            syncTitles(110);
+            document
+              .querySelector<HTMLElement>(".claim input")
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          Skip to gift and team options
+        </button>
+      )}
       <button className="scrollPrompt" onClick={advance}>
         Scroll
         <ChevronDown aria-hidden="true" />
@@ -355,14 +421,18 @@ export function Journey({
       <div className="nextActions">
         {offline ? (
           <>
-            <button className="lead" onClick={startDemo}>
+            <Action priority="primary" className="lead" onClick={startDemo}>
               <Play aria-hidden="true" />
               Start a sample game
-            </button>
-            <button className="soft" onClick={() => M("Play with friends")}>
+            </Action>
+            <Action
+              priority="secondary"
+              className="soft"
+              onClick={() => M("Play with friends")}
+            >
               <Users aria-hidden="true" />
               Play with friends
-            </button>
+            </Action>
           </>
         ) : (
           <>
@@ -382,15 +452,18 @@ export function Journey({
                     ""
                   }
                   aria-label="Secret code"
+                  spellCheck={false}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
                   autoComplete="off"
                   required
                   maxLength={64}
-                  placeholder="Enter your secret code"
+                  placeholder="Enter secret code"
                 />
               </label>
-              <button disabled={busy} className="lead">
+              <Action disabled={busy} priority="primary" className="lead">
                 Open my gift <ArrowRight />
-              </button>
+              </Action>
             </form>
             <div className="under">
               <button onClick={() => M("How to play")}>
@@ -451,7 +524,7 @@ export function Pill({ M, screen, home, sound, S, offline = false }) {
         ) : (
           <button
             className="guide"
-            onClick={() => M("Admin access")}
+            onClick={() => M("Sign in")}
             aria-label="Admin access"
           >
             <User />

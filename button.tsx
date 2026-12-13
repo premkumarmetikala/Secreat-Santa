@@ -61,3 +61,25 @@ function Button({
 }
 
 export { Button, buttonVariants };
+
+// Each task has at most one primary action. Alternatives stay secondary,
+// navigation uses utility, and irreversible confirmation uses destructive.
+const treatments = {
+  primary: "btn",
+  secondary: "btn supporting",
+  utility: "utilityAction",
+  destructive: "btn erase",
+};
+export function Action({
+  priority,
+  className = "",
+  ...props
+}: React.ComponentProps<"button"> & { priority: keyof typeof treatments }) {
+  return (
+    <button
+      data-action={priority}
+      className={treatments[priority] + " " + className}
+      {...props}
+    />
+  );
+}

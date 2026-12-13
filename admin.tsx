@@ -1,4 +1,7 @@
+import { Action } from "./button";
 import React, { useState as state, useEffect, useRef } from "react";
+
+import { Eye, EyeOff, MailCheck, Snowflake } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import {
   Plus,
@@ -12,9 +15,51 @@ import {
   Lock,
   Check,
 } from "lucide-react";
+function messageFor(error) {
+  if (error.code === "over_email_send_rate_limit" || error.status === 429)
+    return "Too many requests. Wait a few minutes before requesting another email.";
+  if (error.code === "email_address_not_authorized")
+    return "Email delivery is restricted by the site’s mail provider. Contact the site owner.";
+  if (/sending .*email/i.test(error.message))
+    return "The email service couldn’t send this message. Try again later or contact the site owner.";
+  if (error.code === "invalid_credentials")
+    return "Email or password didn’t match. Try again or choose Forgot password.";
+  if (error.name === "AuthRetryableFetchError")
+    return "Can’t reach sign-in. Check your connection and try again.";
+  return error.message;
+}
 let adminClient;
-export function Admin({ request, day, future }) {
-  const [mode, set] = state("loading"),
+export function Admin({ request, day, future, initial }) {
+  const [address, addressTo] = state(""),
+    [companyName, setCompanyName] = state(""),
+    [visible, reveal] = state(false),
+    [kind, sentFor] = state(""),
+    [seconds, count] = state(0),
+    [invalid, warn] = state(""),
+    [field, flag] = state("");
+  function validationProps(name: string) {
+    return field === name && invalid
+      ? { "aria-invalid": true, "aria-describedby": "account-error" }
+      : {};
+  }
+  useEffect(() => {
+    if (seconds <= 0) return;
+    const timer = setTimeout(() => count(seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
+  const [dirty, mark] = state(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [google, enableGoogle] = state(false);
+  const [ready, setReady] = state(false);
+  const connection = useRef<(() => Promise<void>) | null>(null);
+  const [mode, set] = state(() =>
+      localStorage.adminToken ||
+      localStorage.getItem("santa-organizer") ||
+      /access_token=|error_description=/.test(location.hash) ||
+      location.search === "?admin=1"
+        ? "loading"
+        : initial,
+    ),
     [busy, wait] = state(false),
     [error, fail] = state(""),
     [note, tell] = state(""),
@@ -27,6 +72,21 @@ export function Admin({ request, day, future }) {
     [email, identify] = state("");
   const key = useRef(""),
     local = useRef(false);
+  React.useLayoutEffect(() => {
+    const title = heading.current;
+    if (!title) return;
+    title.closest(".sheet")?.scrollTo(0, 0);
+    if (mode !== "loading") title.focus({ preventScroll: true });
+  }, [mode, confirm]);
+  useEffect(() => {
+    if (!dirty) return;
+    const leave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", leave);
+    return () => window.removeEventListener("beforeunload", leave);
+  }, [dirty]);
   async function task(fn) {
     if (busy) return;
     wait(true);
@@ -35,7 +95,7 @@ export function Admin({ request, day, future }) {
     try {
       await fn();
     } catch (e) {
-      fail(e.message);
+      fail(messageFor(e));
     } finally {
       wait(false);
     }
@@ -53,87 +113,214 @@ export function Admin({ request, day, future }) {
       body: JSON.stringify(a),
     });
   }
-  async function refresh() {
+  function newExchange() {
+    key.current = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    edit(Array.from({ length: 3 }, () => ({ name: "", email: "" })));
+    set("new");
+    fail("");
+    tell("");
+  }
+  async function refresh(landing = false) {
     const r = await post({ op: "list" });
+    mark(false);
     list(r.games);
     view(null);
     ask("");
-    set("games");
+    if (landing && !r.games.length) newExchange();
+    else set("games");
   }
   useEffect(() => {
     let live = true;
-    (async () => {
+    async function initialize() {
       const c = await request("/config");
-      if (!live) return;
+      if (!live) throw Error("Sign-in closed.");
       local.current = !c.url;
       network(c.lan?.[0] || "");
-      if (c.url)
+      const callback = new URLSearchParams(location.hash.slice(1));
+      const recovery = callback.get("type") === "recovery";
+      if (c.url) {
+        fetch(c.url + "/auth/v1/settings", { headers: { apikey: c.pub } })
+          .then((r) => r.json())
+          .then((s) => {
+            if (live) enableGoogle(!!s.external?.google);
+          })
+          .catch(() => {});
         adminClient ??= createClient(c.url, c.pub, {
           auth: {
             storageKey: "santa-organizer",
-            detectSessionInUrl: location.search === "?admin=1",
+            detectSessionInUrl: true,
           },
         });
+      }
       const session = local.current
         ? localStorage.adminToken
         : (await adminClient.auth.getSession()).data.session;
+      if (!live) throw Error("Sign-in closed.");
+      if (
+        callback.has("access_token") ||
+        callback.has("error_description") ||
+        location.search === "?admin=1"
+      )
+        history.replaceState(null, "", location.pathname);
+      setReady(true);
+      if (
+        callback.has("error_description") ||
+        (callback.has("access_token") &&
+          session?.access_token !== callback.get("access_token"))
+      ) {
+        fail(
+          "This link is invalid or expired. Request a new link or sign in again.",
+        );
+        set(recovery ? "forgot" : "signin");
+        return;
+      }
       if (!session) {
-        set("signin");
+        set((current) => (current === "loading" ? initial : current));
         return;
       }
       org(
         session.user?.user_metadata?.company || localStorage.adminCompany || "",
       );
       identify(session.user?.email || "");
-      await refresh();
-    })().catch((e) => {
-      fail(e.message);
-      set("signin");
+      if (recovery && session.access_token === callback.get("access_token")) {
+        set("reset");
+        return;
+      }
+      await refresh(true);
+    }
+    let pending: Promise<void> | undefined;
+    connection.current = () =>
+      (pending ??= initialize().catch((e) => {
+        pending = undefined;
+        throw e;
+      }));
+    connection.current().catch((e) => {
+      if (!live) return;
+      fail(messageFor(e));
+      set((current) => (current === "loading" ? "signin" : current));
     });
     return () => {
       live = false;
     };
   }, []);
+  async function sendAgain(which: string) {
+    const email = address.trim();
+    const redirect = location.origin + "/";
+    const { error } =
+      which === "forgot"
+        ? await adminClient.auth.resetPasswordForEmail(email, {
+            redirectTo: redirect,
+          })
+        : which === "signup"
+          ? await adminClient.auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: redirect },
+            })
+          : await adminClient.auth.signInWithOtp({
+              email,
+              options: { shouldCreateUser: false, emailRedirectTo: redirect },
+            });
+    if (error) {
+      if (error.status === 429) count(60);
+      throw error;
+    }
+    if (mode === "sent")
+      tell("Request accepted. Use the newest link in your inbox.");
+    sentFor(which);
+    count(60);
+    set("sent");
+  }
   async function login(e) {
     e.preventDefault();
-    const a: any = Object.fromEntries(new FormData(e.currentTarget));
+    const form = e.currentTarget;
+    const password = String(new FormData(form).get("password") || "");
+    const email = address.trim();
+    const signup = mode === "signup";
+    function reject(name: string, reason: string) {
+      flag(name);
+      warn(reason);
+      form.elements.namedItem(name)?.focus();
+    }
+    if (signup && !companyName.trim())
+      return reject("companyName", "Enter your company name.");
+    if (mode !== "reset" && (!email || !form.elements.email.validity.valid))
+      return reject("email", "Enter a valid email address.");
+    if ((signup || mode === "reset") && password.length < 8)
+      return reject("password", "Use at least 8 characters for your password.");
+    if (mode === "signin" && !password)
+      return reject("password", "Enter your password.");
+    warn("");
     await task(async () => {
+      await connection.current!();
       if (local.current) {
         const r = await post({
-          ...a,
-          op: mode === "signup" ? "register" : "login",
+          email,
+          password,
+          company: companyName.trim(),
+          op: signup ? "register" : "login",
         });
         localStorage.adminToken = r.token;
         localStorage.adminCompany = r.company;
         org(r.company);
-      } else {
-        const { data, error } =
-          mode === "signup"
-            ? await adminClient.auth.signUp({
-                email: a.email,
-                password: a.password,
-                options: {
-                  data: { company: a.company },
-                  emailRedirectTo: location.origin + "/?admin=1",
-                },
-              })
-            : await adminClient.auth.signInWithPassword({
-                email: a.email,
-                password: a.password,
-              });
+      } else if (mode === "forgot" || mode === "link") {
+        return sendAgain(mode);
+      } else if (mode === "reset") {
+        const { error } = await adminClient.auth.updateUser({ password });
         if (error) throw error;
-        if (!data.session) {
-          set("signin");
-          tell("Check your inbox to confirm your account, then sign in here.");
+        await refresh(true);
+        tell("Password updated.");
+        return;
+      } else {
+        const { data, error } = signup
+          ? await adminClient.auth.signUp({
+              email,
+              password,
+              options: {
+                data: { company: companyName.trim() },
+                emailRedirectTo: location.origin + "/",
+              },
+            })
+          : await adminClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          if (error.code === "email_not_confirmed") {
+            sentFor("signup");
+            count(0);
+            set("sent");
+            return;
+          }
+          throw error;
+        }
+        if (signup && !data.session && data.user?.identities?.length === 0) {
+          switchMode("signin");
+          tell(
+            "If you already registered, sign in or reset your password. Check your inbox for an earlier confirmation link.",
+          );
           return;
         }
-        org(data.user.user_metadata.company || "");
+        if (!data.session) {
+          sentFor("signup");
+          count(60);
+          set("sent");
+          return;
+        }
+        org(data.user.user_metadata?.company || "");
       }
-      identify(a.email);
-      await refresh();
+      identify(email);
+      await refresh(true);
     });
   }
+  function switchMode(next: string) {
+    set(next);
+    reveal(false);
+    fail("");
+    tell("");
+    warn("");
+  }
   function load(g) {
+    mark(false);
     view(g);
     edit(g.players);
     ask("");
@@ -149,7 +336,7 @@ export function Admin({ request, day, future }) {
             if (!done) view(g);
           })
           .catch((e) => {
-            if (!done) fail(e.message);
+            if (!done) fail(messageFor(e));
           });
     }, 10000);
     return () => {
@@ -157,8 +344,36 @@ export function Admin({ request, day, future }) {
       clearInterval(t);
     };
   }, [game?.code, game?.locked, busy, confirm, mode]);
+  function validateRoster(form: HTMLFormElement) {
+    for (const key of ["name", "email"]) {
+      const seen = new Set<string>();
+      for (const field of form.querySelectorAll<HTMLInputElement>(
+        `[data-player-field="${key}"]`,
+      )) {
+        const value = field.value.trim().toLowerCase();
+        if (!value && key === "email") continue;
+        const message = !value
+          ? "Enter this player's name."
+          : seen.has(value)
+            ? `This ${key} is already used by another player.`
+            : key === "email" &&
+                !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value)
+              ? "Enter a complete email address, or leave it blank."
+              : "";
+        if (message) {
+          field.setCustomValidity(message);
+          field.reportValidity();
+          field.setCustomValidity("");
+          return false;
+        }
+        seen.add(value);
+      }
+    }
+    return true;
+  }
   function create(e) {
     e.preventDefault();
+    if (!validateRoster(e.currentTarget)) return;
     const a = Object.fromEntries(new FormData(e.currentTarget));
     task(async () => {
       const r = await post({
@@ -178,10 +393,18 @@ export function Admin({ request, day, future }) {
       tell(success);
     });
   }
+  const [copied, setCopied] = state("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   function copy(value) {
+    fail("");
+    tell("");
     navigator.clipboard
       ?.writeText(value)
-      .then(() => tell("Copied"))
+      .then(() => setCopied(value))
       .catch(() => prompt("Copy this invitation", value)) ??
       prompt("Copy this invitation", value);
   }
@@ -194,17 +417,33 @@ export function Admin({ request, day, future }) {
         <b>Players · {players.length}</b>
         <button
           type="button"
-          onClick={() => edit([...players, { name: "", email: "" }])}
+          className="addPlayer"
+          disabled={busy || players.length >= 100}
+          onClick={() => {
+            mark(true);
+            edit([...players, { name: "", email: "" }]);
+            requestAnimationFrame(() =>
+              document
+                .querySelector<HTMLInputElement>(
+                  '[aria-label="Player ' + (players.length + 1) + ' name"]',
+                )
+                ?.focus(),
+            );
+          }}
         >
           <Plus size={16} /> Add player
         </button>
       </div>
+      <small>
+        Include yourself to play. You need at least three names to draw.
+      </small>
       {players.map((x, i) => (
-        <div key={i} className="row">
+        <div key={i} className="row playerInputs">
           {["name", "email"].map((k) => (
             <input
               aria-label={"Player " + (i + 1) + " " + k}
               key={k}
+              data-player-field={k}
               required={k === "name"}
               type={k === "name" ? "text" : "email"}
               value={x[k] || ""}
@@ -222,72 +461,300 @@ export function Admin({ request, day, future }) {
           <button
             type="button"
             aria-label={"Remove player " + (i + 1)}
-            onClick={() => edit(players.filter((_, j) => i !== j))}
+            disabled={busy}
+            onClick={() => {
+              mark(true);
+              edit(players.filter((_, j) => i !== j));
+              requestAnimationFrame(() => {
+                const names = document.querySelectorAll<HTMLInputElement>(
+                  "[data-player-field=name]",
+                );
+                const next =
+                  names[Math.min(i, names.length - 1)] ??
+                  document.querySelector<HTMLButtonElement>(".addPlayer");
+                next?.focus();
+              });
+            }}
           >
             <Trash2 size={16} />
           </button>
         </div>
       ))}
-      <small>
-        Include yourself if you’re playing. Three or more players are needed to
-        draw.
-      </small>
     </>
   );
   const remaining =
     game?.players.filter((p) => !p.claimed && p.email && !p.sent) || [];
+  const account = [
+    "loading",
+    "signin",
+    "signup",
+    "forgot",
+    "link",
+    "reset",
+    "sent",
+  ].includes(mode);
   return (
-    <section className="organizer">
+    <section
+      data-dirty={dirty}
+      data-mode={mode}
+      className={"organizer" + (account ? " account" : "")}
+    >
+      {account && (
+        <div className="accountMark" aria-hidden>
+          <Snowflake size={24} />
+        </div>
+      )}
+      <h2 ref={heading} tabIndex={-1}>
+        {
+          {
+            loading: "Sign in to Secret Santa",
+            signin: "Sign in to Secret Santa",
+            signup: "Create your account",
+            forgot: "Forgot your password?",
+            reset: "Set a new password",
+            link: "Sign in by email",
+            sent: "Check your inbox",
+            games: "Your exchanges",
+            new: "Create an exchange",
+            manage: game?.title,
+          }[mode]
+        }
+      </h2>
       {mode === "loading" ? (
-        <p>Opening admin access…</p>
-      ) : ["signin", "signup"].includes(mode) ? (
-        <form onSubmit={login}>
-          {mode === "signup" && (
-            <label>
-              Company name
-              <input
-                name="company"
-                maxLength={60}
-                placeholder="Company or group"
-                required
-              />
-            </label>
-          )}
-          <label>
-            Email
-            <input type="email" name="email" autoComplete="email" required />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              minLength={8}
-              autoComplete={
-                mode === "signup" ? "new-password" : "current-password"
-              }
-              required
-            />
-          </label>
-          <button className="btn" disabled={busy}>
-            {mode === "signup" ? "Create account" : "Sign in"}
-          </button>
+        <div
+          role="status"
+          aria-label="Loading account"
+          className="authSkeleton"
+        />
+      ) : mode === "sent" ? (
+        <div className="inbox">
+          <MailCheck size={36} />
+          <p role="status">
+            {kind === "signup"
+              ? "Confirm your email to finish creating your account. Check spam or request another link below."
+              : kind === "forgot"
+                ? "If you have an account, you’ll receive a password reset link."
+                : "Use the sign-in link to open your exchanges. Check spam if you don’t see it."}
+          </p>
+          <strong>{address.trim()}</strong>
+          <Action
+            priority="primary"
+            disabled={busy || seconds > 0}
+            onClick={() => task(() => sendAgain(kind))}
+          >
+            {seconds ? "Resend in " + seconds + "s" : "Resend email"}
+          </Action>
           <button
-            type="button"
-            onClick={() => {
-              set(mode === "signup" ? "signin" : "signup");
+            className="textLink"
+            disabled={busy}
+            onClick={() => switchMode("signin")}
+          >
+            Back to sign in
+          </button>
+        </div>
+      ) : ["signin", "signup", "forgot", "reset", "link"].includes(mode) ? (
+        <>
+          {" "}
+          <form
+            key={mode}
+            className="auth"
+            noValidate
+            onSubmit={login}
+            onInput={(e) => {
+              if ((e.target as HTMLInputElement).name === field) warn("");
               fail("");
-              tell("");
             }}
           >
-            {mode === "signup"
-              ? "Already registered? Sign in"
-              : "Create an admin account"}
-          </button>
-          {local.current && (
-            <small>Local server account. Use a unique password.</small>
+            <p>
+              {
+                {
+                  signup: "Set up your company’s Secret Santa exchange.",
+                  signin: "Pick up where you left off.",
+                  forgot: "Enter your email to get a reset link.",
+                  reset: "Choose a password with at least 8 characters.",
+                  link: "We’ll send a link to your existing account.",
+                }[mode]
+              }
+            </p>
+            {ready && !local.current && google && mode === "signin" && (
+              <>
+                <div className="methods">
+                  {google && (
+                    <button
+                      className="google"
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        task(async () => {
+                          const { error } =
+                            await adminClient.auth.signInWithOAuth({
+                              provider: "google",
+                              options: { redirectTo: location.origin + "/" },
+                            });
+                          if (error) throw error;
+                        })
+                      }
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fill="#4285F4"
+                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.54H2.15v2.84A11 11 0 0 0 12 23Z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86Z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.3 9.14 5.37 12 5.37Z"
+                        />
+                      </svg>
+                      Google
+                    </button>
+                  )}
+                </div>
+                <span className="divider">or with password</span>
+              </>
+            )}
+            {mode === "signup" && (
+              <label>
+                Company name
+                <input
+                  name="companyName"
+                  {...validationProps("companyName")}
+                  autoComplete="organization"
+                  placeholder="Acme Corporation"
+                  maxLength={60}
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+            {mode !== "reset" && (
+              <label>
+                Email
+                <input
+                  type="email"
+                  name="email"
+                  {...validationProps("email")}
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  value={address}
+                  onChange={(e) => addressTo(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+            {["signup", "signin", "reset"].includes(mode) && (
+              <div className="passField">
+                <section className="passwordRow">
+                  <label htmlFor="teamPassword">
+                    {mode === "signin"
+                      ? "Password"
+                      : mode === "reset"
+                        ? "New password"
+                        : "Password"}
+                  </label>{" "}
+                  {mode === "signin" && ready && !local.current && (
+                    <button
+                      type="button"
+                      className="forgot textLink"
+                      disabled={busy}
+                      onClick={() => switchMode("forgot")}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </section>
+                <div>
+                  <input
+                    id="teamPassword"
+                    name="password"
+                    {...validationProps("password")}
+                    type={visible ? "text" : "password"}
+                    placeholder={
+                      mode === "signin"
+                        ? "Enter your password"
+                        : "At least 8 characters"
+                    }
+                    autoComplete={
+                      mode === "signin" ? "current-password" : "new-password"
+                    }
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => reveal(!visible)}
+                  >
+                    {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+              </div>
+            )}
+            {invalid && (
+              <small id="account-error" role="alert">
+                {invalid}
+              </small>
+            )}
+            <Action priority="primary" disabled={busy}>
+              {busy
+                ? "Please wait…"
+                : {
+                    signin: "Sign in",
+                    signup: "Create account",
+                    link: "Email me a sign-in link",
+                    forgot: "Send reset link",
+                    reset: "Save new password",
+                  }[mode]}
+            </Action>
+            {mode === "signin" && ready && !local.current && (
+              <button
+                className="textLink emailAlternative"
+                type="button"
+                disabled={busy}
+                onClick={() => switchMode("link")}
+              >
+                <Mail size={16} />
+                Sign in with an email link
+              </button>
+            )}
+            {local.current && <small>Local account on this server only.</small>}
+          </form>
+          {mode !== "reset" && (
+            <div className="switchAuth">
+              {mode === "signup"
+                ? "Already have an account?"
+                : mode === "signin"
+                  ? "New here?"
+                  : ""}{" "}
+              <button
+                className="textLink"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  switchMode(mode === "signin" ? "signup" : "signin")
+                }
+              >
+                {mode === "signup"
+                  ? "Sign in"
+                  : mode === "signin"
+                    ? "Create an account"
+                    : "Back to sign in"}
+              </button>
+            </div>
           )}
-        </form>
+        </>
       ) : mode === "games" ? (
         <>
           <div className="row">
@@ -299,8 +766,20 @@ export function Admin({ request, day, future }) {
                   if (local.current) {
                     await post({ op: "logout" });
                     delete localStorage.adminToken;
-                  } else await adminClient.auth.signOut({ scope: "local" });
-                  set("signin");
+                    delete localStorage.adminCompany;
+                  } else {
+                    const { error } = await adminClient.auth.signOut({
+                      scope: "local",
+                    });
+                    if (error) throw error;
+                  }
+                  list([]);
+                  identify("");
+                  addressTo("");
+                  setCompanyName("");
+                  org("");
+                  edit([]);
+                  switchMode("signin");
                 })
               }
             >
@@ -308,23 +787,10 @@ export function Admin({ request, day, future }) {
               Sign out
             </button>
           </div>
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() => {
-              key.current = Array.from(
-                crypto.getRandomValues(new Uint8Array(16)),
-                (b) => b.toString(16).padStart(2, "0"),
-              ).join("");
-              edit(Array.from({ length: 3 }, () => ({ name: "", email: "" })));
-              set("new");
-              fail("");
-              tell("");
-            }}
-          >
+          <Action priority="primary" disabled={busy} onClick={newExchange}>
             <Plus />
             Create exchange
-          </button>
+          </Action>
           {games.length === 0 ? (
             <small>No exchanges yet.</small>
           ) : (
@@ -346,15 +812,26 @@ export function Admin({ request, day, future }) {
         </>
       ) : (
         <>
-          <button disabled={busy} onClick={() => task(refresh)}>
+          <button
+            disabled={busy}
+            className="teamBack"
+            onClick={() => {
+              if (
+                !dirty ||
+                window.confirm("Discard your unsaved exchange changes?")
+              )
+                task(() => refresh());
+            }}
+          >
             <ChevronLeft size={16} /> Exchanges
           </button>
           {mode === "new" ? (
-            <form onSubmit={create}>
+            <form onChange={() => mark(true)} onSubmit={create}>
               <label>
                 Exchange name
                 <input
                   name="title"
+                  pattern={".*\\S.*"}
                   required
                   maxLength={60}
                   placeholder="Christmas crew"
@@ -364,14 +841,16 @@ export function Admin({ request, day, future }) {
                 Company or group
                 <input
                   name="company"
+                  autoComplete="organization"
+                  pattern={".*\\S.*"}
                   required
                   maxLength={60}
                   defaultValue={company}
                 />
               </label>
               <div className="fields">
-                <label>
-                  Budget
+                <div className="budgetField">
+                  <label htmlFor="exchangeBudget">Gift budget</label>
                   <div className="money">
                     <select aria-label="Currency" name="currency">
                       {["₹", "$", "€", "£"].map((c) => (
@@ -379,14 +858,19 @@ export function Admin({ request, day, future }) {
                       ))}
                     </select>
                     <input
+                      inputMode="decimal"
+                      step="0.01"
+                      aria-label="Gift budget"
+                      placeholder="Amount"
+                      id="exchangeBudget"
                       name="amount"
                       type="number"
                       required
-                      min="1"
+                      min="0.01"
                       max="100000000"
                     />
                   </div>
-                </label>
+                </div>
                 <label>
                   Exchange date
                   <input
@@ -399,20 +883,35 @@ export function Admin({ request, day, future }) {
                 </label>
               </div>
               {roster}
-              <button disabled={busy} className="btn">
+              <Action disabled={busy} priority="primary">
                 Save exchange
-              </button>
+              </Action>
             </form>
           ) : (
             <>
-              <h3>{game.title}</h3>
-              <small>
-                {game.budget} · {game.date}
+              <small className="summaryLine">
+                {game.budget} ·{" "}
+                {new Date(game.date + "T00:00").toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
               </small>
               {confirm === "delete" ? (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    const field = e.currentTarget.elements.namedItem(
+                      "confirm",
+                    ) as HTMLInputElement;
+                    if (field.value !== game.title) {
+                      field.setCustomValidity(
+                        "Enter the exchange name exactly as shown.",
+                      );
+                      field.reportValidity();
+                      field.setCustomValidity("");
+                      return;
+                    }
                     update(
                       "erase",
                       { confirm: new FormData(e.currentTarget).get("confirm") },
@@ -425,9 +924,9 @@ export function Admin({ request, day, future }) {
                     matches.
                     <input name="confirm" required />
                   </label>
-                  <button className="btn" disabled={busy}>
+                  <Action priority="destructive" disabled={busy}>
                     Delete permanently
-                  </button>
+                  </Action>
                   <button type="button" onClick={() => ask("")}>
                     Cancel
                   </button>
@@ -438,19 +937,21 @@ export function Admin({ request, day, future }) {
                     Draw for {players.length} players? Names and matches will be
                     locked. Each invitation can be claimed once.
                   </p>
-                  <button
-                    className="btn"
+                  <Action
+                    priority="primary"
                     disabled={busy}
                     onClick={() => update("launch", { players, rev: game.rev })}
                   >
                     Lock and draw
-                  </button>
+                  </Action>
                   <button onClick={() => ask("")}>Cancel</button>
                 </>
               ) : !game.locked ? (
                 <form
+                  onChange={() => mark(true)}
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (!validateRoster(e.currentTarget)) return;
                     if (
                       (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
                         "value",
@@ -466,17 +967,25 @@ export function Admin({ request, day, future }) {
                   }}
                 >
                   {roster}
-                  <button className="btn" disabled={busy}>
+                  <Action
+                    priority="secondary"
+                    className="saveDraft"
+                    disabled={busy || !dirty}
+                  >
                     Save players
-                  </button>
-                  <button
+                  </Action>
+                  <Action
                     value="lock"
-                    className="btn"
-                    disabled={busy || players.length < 3}
+                    priority="primary"
+                    disabled={
+                      busy ||
+                      players.length < 3 ||
+                      players.some((p) => !p.name.trim())
+                    }
                   >
                     <Lock />
                     Draw names
-                  </button>
+                  </Action>
                 </form>
               ) : (
                 <>
@@ -495,13 +1004,13 @@ export function Admin({ request, day, future }) {
                   </div>
                   {!game.mail ? (
                     <small>
-                      Direct email is off. Copy each person’s private link or
-                      code.
+                      Share each private link or code with its owner. Email is
+                      unavailable.
                     </small>
                   ) : (
                     remaining.length > 0 && (
-                      <button
-                        className="btn"
+                      <Action
+                        priority="primary"
                         disabled={busy}
                         onClick={() =>
                           task(async () => {
@@ -521,11 +1030,16 @@ export function Admin({ request, day, future }) {
                       >
                         <Mail />
                         Email {remaining.length} invitations
-                      </button>
+                      </Action>
                     )
                   )}
                   {game.players.map((p, i) => (
-                    <div className="entry" key={p.name}>
+                    <div
+                      className="entry"
+                      role="group"
+                      aria-label={p.name}
+                      key={p.name}
+                    >
                       <div className="row">
                         <b>{p.name}</b>
                         <small>
@@ -538,20 +1052,36 @@ export function Admin({ request, day, future }) {
                               : "Unopened"}
                         </small>
                       </div>
-                      <small>{p.email}</small>
+                      {p.email && <small>{p.email}</small>}
                       {p.ticket && (
                         <>
                           <button
                             className="code"
+                            aria-label={"Copy code for " + p.name}
                             onClick={() => copy(p.ticket)}
                           >
-                            <Copy size={14} />
+                            {copied === p.ticket ? (
+                              <span role="status" className="copied">
+                                Copied
+                              </span>
+                            ) : (
+                              <Copy size={14} />
+                            )}
                             {p.ticket.match(/.{4}/g).join(" ")}
                           </button>
-                          <div className="row">
-                            <button onClick={() => copy(link(p))}>
+                          <div className="row inviteActions">
+                            <button
+                              aria-label={"Copy link for " + p.name}
+                              onClick={() => copy(link(p))}
+                            >
                               <Link2 size={15} />
-                              Copy link
+                              {copied === link(p) ? (
+                                <span role="status" className="copied">
+                                  Copied
+                                </span>
+                              ) : (
+                                "Copy link"
+                              )}
                             </button>
                             {game.mail && p.email && (
                               <button
@@ -583,7 +1113,7 @@ export function Admin({ request, day, future }) {
                                   );
                               }}
                             >
-                              Replace
+                              Replace link
                             </button>
                           </div>
                         </>
@@ -611,7 +1141,7 @@ export function Admin({ request, day, future }) {
         </>
       )}
       {(error || note || busy) && (
-        <div role="status" className="feedback">
+        <div role={error ? "alert" : "status"} className="feedback">
           {error || note || "Working…"}
         </div>
       )}

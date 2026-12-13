@@ -5,16 +5,17 @@ import { createRoot } from "react-dom/client";
 import {
   motion,
   MotionConfig,
+  useDragControls,
   AnimatePresence,
   useReducedMotion,
 } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  History,
+  Hand,
   Gift,
   Plus,
   Ticket,
-  Volume2,
-  VolumeX,
   CircleHelp,
   Play,
   ChevronRight,
@@ -32,7 +33,7 @@ import {
   EyeOff,
   Share2,
 } from "lucide-react";
-import { Button } from "./button";
+import { Action } from "./button";
 import { Film, Journey, Pill, Swash } from "./cinema";
 import { Snowflake, ArrowRight, Pointer } from "lucide-react";
 import confetti from "canvas-confetti";
@@ -170,7 +171,7 @@ async function api(a): Promise<Game> {
     return send();
   }
 }
-function celebrate(sound) {
+function celebrate() {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
     confetti({
       particleCount: 145,
@@ -179,30 +180,6 @@ function celebrate(sound) {
       colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
       zIndex: 100,
     });
-  if (sound && ctx)
-    [523, 659, 784, 1046, 1568].forEach((f, i) => {
-      let o = ctx.createOscillator(),
-        g = ctx.createGain(),
-        t = ctx.currentTime + i * 0.1;
-      o.frequency.value = f;
-      o.connect(g);
-      g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.11, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
-      o.start(t);
-      o.stop(t + 1.4);
-    });
-}
-function ChristmasButton({
-  children,
-  kind = "",
-  ...props
-}: React.ComponentProps<typeof Button> & { kind?: string }) {
-  return (
-    <Button variant="ghost" className={"btn " + kind} {...props}>
-      {children}
-    </Button>
-  );
 }
 function FrostedCard({ children }) {
   return (
@@ -216,16 +193,65 @@ function FrostedCard({ children }) {
   );
 }
 function FestiveModal({ title, close, children }) {
+  const organizer = title === "Sign in";
+  const controls = useDragControls();
+  const trigger = useRef(document.activeElement as HTMLElement);
+  const closeSheet = () => {
+    if (
+      document.querySelector(".organizer[data-dirty=true]") &&
+      !window.confirm("Discard your unsaved exchange changes?")
+    )
+      return;
+    close();
+  };
+  const reduced = useReducedMotion();
   return (
-    <Dialog.Root open onOpenChange={(v) => !v && close()}>
+    <Dialog.Root open onOpenChange={(v) => !v && closeSheet()}>
       <Dialog.Portal>
         <Dialog.Overlay className="shade" />
-        <Dialog.Content className="sheet" aria-describedby={undefined}>
-          <Dialog.Title>{title}</Dialog.Title>
-          <Dialog.Close className="round close" aria-label="Close">
-            <X />
-          </Dialog.Close>
-          {children}
+        <Dialog.Content
+          asChild
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            if (trigger.current?.isConnected) {
+              event.preventDefault();
+              trigger.current.focus({ preventScroll: true });
+            }
+          }}
+        >
+          <motion.div
+            className={"sheet" + (organizer ? " teamSheet" : "")}
+            initial={organizer ? { opacity: 0, y: reduced ? 0 : 25 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", duration: 0.32, bounce: 0 }}
+            drag={organizer ? "y" : false}
+            dragListener={false}
+            dragControls={controls}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.8 }}
+            dragMomentum={false}
+            onDragEnd={(_, info) => {
+              if (
+                info.offset.y > 100 ||
+                (info.offset.y > 24 && info.velocity.y > 550)
+              )
+                closeSheet();
+            }}
+          >
+            {organizer ? (
+              <div
+                className="grab"
+                aria-hidden
+                onPointerDown={(e) => controls.start(e)}
+              />
+            ) : (
+              <Dialog.Title>{title}</Dialog.Title>
+            )}
+            <Dialog.Close className="round close" aria-label="Close">
+              <X />
+            </Dialog.Close>
+            {children}
+          </motion.div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -234,13 +260,13 @@ function FestiveModal({ title, close, children }) {
 function ParticipantAvatar({ name, i, you, managed }) {
   return (
     <div className="avatar">
-      <div style={{ animationDelay: -i * 0.4 + "s" }}>
+      <div aria-hidden="true" style={{ animationDelay: -i * 0.4 + "s" }}>
         {name.slice(0, 1).toUpperCase()}
-        <b>✓</b>
+        {(!managed || you) && <b>✓</b>}
       </div>
       {name}
-      {you ? " (you)" : ""}
-      <small>{managed ? "Player" : !i ? "Host · Ready" : "Ready"}</small>
+      {you && name !== "You" ? " (you)" : ""}
+      {!managed && <small>{!i ? "Host · Ready" : "Ready"}</small>}
     </div>
   );
 }
@@ -261,16 +287,21 @@ function CountdownTimer({ date, now }) {
     </div>
   );
 }
-function GiftProgressTracker({ step, save }) {
+function GiftProgressTracker({ step, save, busy }) {
   return (
-    <div className="track">
+    <div className="track" role="group" aria-label="Gift progress">
       {["Purchased", "Wrapped", "Ready"].map((s, i) => (
         <button
           key={s}
+          aria-label={s}
+          disabled={busy}
           aria-pressed={i < step}
           onClick={() => save(step === i + 1 ? i : i + 1)}
         >
-          <motion.b animate={{ scale: i < step ? [0.8, 1.2, 1] : 1 }}>
+          <motion.b
+            aria-hidden
+            animate={{ scale: i < step ? [0.8, 1.2, 1] : 1 }}
+          >
             {i < step ? <Check size={17} /> : i + 1}
           </motion.b>
           {s}
@@ -392,30 +423,41 @@ function ChristmasLoader() {
     </div>
   );
 }
-function SecretRevealCard({ g, hide, act, modal, finale }) {
+function PlayerTools({ modal, g }) {
+  return (
+    <div className="row tools">
+      <button onClick={() => modal("My wishlist")}>
+        <Heart /> My wishlist
+      </button>
+      <button onClick={() => modal("Inbox")}>
+        <Mail /> Inbox ({g.messages.length})
+      </button>
+    </div>
+  );
+}
+function SecretRevealCard({ g, act, modal, finale, busy }) {
   return (
     <FrostedCard>
       <small className="eyebrow">
-        <Lock size={14} /> Private mission
+        <Lock size={14} /> {g.title}
       </small>
-      <p>You're gifting to...</p>
+      <p>You’re gifting to</p>
       <h2>{g.recipient.name}</h2>
       <div className="paper">
-        <strong>Wishlist</strong>
+        <strong>Gift ideas</strong>
         <p>{g.recipient.wish || "No wishes yet. A surprise works too!"}</p>
       </div>
       <Details g={g} />
       <GiftProgressTracker
+        busy={busy}
         step={g.step}
         save={(v) => act("progress", { value: v })}
       />
-      <ChristmasButton onClick={() => modal("Send a secret note")}>
-        <Mail /> Anonymous message
-      </ChristmasButton>
+      <Action priority="secondary" onClick={() => modal("Send a secret note")}>
+        <Mail /> Send a secret note
+      </Action>
+      <PlayerTools modal={modal} g={g} />
       {finale}
-      <ChristmasButton kind="plain" onClick={hide}>
-        <EyeOff /> Hide recipient
-      </ChristmasButton>
     </FrostedCard>
   );
 }
@@ -437,6 +479,43 @@ function Details({ g }) {
     </div>
   );
 }
+function AdminPage({ close }) {
+  function leave() {
+    if (
+      document.querySelector(".organizer[data-dirty=true]") &&
+      !confirm("Discard your unsaved exchange changes?")
+    )
+      return;
+    close();
+  }
+  useEffect(() => {
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape") leave();
+    }
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  return (
+    <main className="adminContent">
+      <div className="teamSheet">
+        <button
+          type="button"
+          aria-label="Close"
+          className="adminReturn"
+          onClick={leave}
+        >
+          <ArrowLeft size={17} /> Back to gift
+        </button>
+        <Admin
+          initial="signin"
+          request={requestJSON}
+          day={day}
+          future={future}
+        />
+      </div>
+    </main>
+  );
+}
 function App() {
   const [g, set] = state<Game>(null),
     [screen, go] = state("home"),
@@ -446,17 +525,20 @@ function App() {
         ? offline
           ? "Play with friends"
           : "Join an exchange"
-        : (location.hash === "#admin" || location.search === "?admin=1") &&
+        : (params.has("access_token") ||
+              params.has("error_description") ||
+              location.hash === "#admin" ||
+              location.search === "?admin=1") &&
             !offline
-          ? "Admin access"
+          ? "Sign in"
           : "",
     ),
-    [sound, S] = state(true),
     [busy, B] = state(false),
     [toast, T] = state(""),
     [now, N] = state(Date.now()),
     [invites, I] = state<Invite[]>([]),
     [selected, P] = state(-1),
+    [sound, S] = state(true),
     [recent, R] = state<Record<string, string>>(
       JSON.parse(localStorage.games || "{}"),
     );
@@ -465,10 +547,32 @@ function App() {
     timer = useRef<any>(null),
     reduced = useReducedMotion(),
     demo = g?.code === "DEMO";
+  const toastScreen = useRef(screen);
   function notify(s) {
+    toastScreen.current = screen;
     T(s);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => T(""), 3800);
+  }
+  function saveTitle(code: string, title: string) {
+    const games = { ...recent, [code]: title };
+    if (personal && personal !== code && !recent[personal])
+      games[personal] = "Previous exchange";
+    localStorage.games = JSON.stringify(games);
+    R(games);
+  }
+  const saved = [
+    ...new Set([personal, ...Object.keys(recent).reverse()]),
+  ].filter((code) => /^[A-F0-9]{16}$/.test(code));
+  function removeDeleted(code: string) {
+    const remaining = { ...recent };
+    delete remaining[code];
+    localStorage.games = JSON.stringify(remaining);
+    R(remaining);
+    if (personal === code) {
+      localStorage.removeItem("santaLast");
+      remember("");
+    }
   }
   function home() {
     P(-1);
@@ -482,25 +586,45 @@ function App() {
     history.replaceState(null, "", location.pathname);
   }
   useEffect(() => {
-    let t = setInterval(() => N(Date.now()), 1000);
+    if (!g) return;
+    N(Date.now());
+    let t = setInterval(() => N(Date.now()), screen === "lobby" ? 1000 : 30000);
     return () => clearInterval(t);
-  }, []);
+  }, [screen, g?.code]);
   useEffect(() => {
     if (!g || demo) return;
+    let pending = false;
     const t = setInterval(async () => {
-      if (busy || document.hidden) return;
+      if (busy || pending || document.hidden) return;
+      pending = true;
       let n = seq.current;
       try {
         let r = await api({ op: "read", code: g.code });
         if (n === seq.current) set(r);
-      } catch {
+      } catch (e) {
+        if (n !== seq.current) return;
+        if (/deleted|Game not found|browser you joined/.test(e.message)) {
+          removeDeleted(g.code);
+          home();
+          notify(e.message);
+          return;
+        }
         notify("Connection lost. Retrying…");
+      } finally {
+        pending = false;
       }
     }, 5000);
     return () => clearInterval(t);
   }, [g?.code, busy]);
   async function claim(ticket: string) {
     if (busy) return;
+    if (!/^[a-f0-9]{20}$/i.test(ticket.replace(/[\s-]/g, ""))) {
+      notify("Enter the 20 characters from your invitation.");
+      document
+        .querySelector<HTMLInputElement>(".claim input")
+        ?.focus({ preventScroll: true });
+      return;
+    }
     const n = ++seq.current;
     B(true);
     try {
@@ -513,41 +637,22 @@ function App() {
         body: JSON.stringify({ op: "redeem", ticket }),
       });
       if (seq.current !== n) return;
+
       localStorage.santaLast = result.code;
       remember(result.code);
       history.replaceState(null, "", location.pathname);
       const next = await api({ op: "read", code: result.code });
       if (seq.current !== n) return;
+      saveTitle(next.code, next.title);
       set(next);
       M("");
       go("draw");
     } catch (e) {
-      notify(e.message);
+      if (n === seq.current) notify(e.message);
     } finally {
-      B(false);
+      if (n === seq.current) B(false);
     }
   }
-  useEffect(() => {
-    if (screen !== "draw" || !g?.managed) return;
-    const n = seq.current;
-    const t = setTimeout(() => A(), reduced ? 0 : 1520);
-    const finish = setTimeout(
-      () => {
-        if (n === seq.current) {
-          celebrate(sound);
-          go("mission");
-        }
-      },
-      reduced ? 80 : 4580,
-    );
-    function A() {
-      if (seq.current === n) P(0);
-    }
-    return () => {
-      clearTimeout(t);
-      clearTimeout(finish);
-    };
-  }, [screen, g?.code, reduced]);
   function startDemo() {
     set({
       title: "North Pole Club",
@@ -599,14 +704,12 @@ function App() {
       set(r);
       M("");
       if (["create", "join", "read"].includes(op)) {
-        let games = { ...recent, [r.code]: r.title };
-        localStorage.games = JSON.stringify(games);
-        R(games);
+        saveTitle(r.code, r.title);
         go("lobby");
         I([]);
         if (op === "read" && r.managed) go("mission");
         if (op === "join") {
-          celebrate(sound);
+          celebrate();
           notify("You’re in!");
         }
       }
@@ -616,8 +719,16 @@ function App() {
           demo ? "Demo note delivered to the character" : "Sent anonymously!",
         );
       if (op === "wish") notify("Wishlist saved");
-      if (op === "progress" && r.step === 3) celebrate(sound);
+      if (op === "progress" && r.step === 3) celebrate();
     } catch (e) {
+      if (n !== seq.current) return;
+      if (
+        /deleted|Game not found|browser you joined/.test(e.message) &&
+        op === "read"
+      ) {
+        removeDeleted(data.code);
+        M("");
+      }
       notify(e.message);
     } finally {
       if (n === seq.current) B(false);
@@ -626,8 +737,9 @@ function App() {
   const done = g?.date <= day(new Date(now)),
     finale =
       g?.recipient && (done || demo) ? (
-        <ChristmasButton
-          kind="gold"
+        <Action
+          priority="primary"
+
           onClick={() => {
             P(-1);
             go("finale");
@@ -635,7 +747,7 @@ function App() {
         >
           <Sparkles />
           {demo ? "See the finale" : "Celebrate together"}
-        </ChristmasButton>
+        </Action>
       ) : null;
   const create = modal === "Host an exchange",
     join = modal === "Join an exchange",
@@ -643,6 +755,13 @@ function App() {
   function submit(e) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
+    const noteField = e.currentTarget.elements.namedItem("value");
+    if (noteField && !String(data.value).trim()) {
+      noteField.setCustomValidity(wish ? "Write a wish before saving." : "Write a note before sending.");
+      noteField.reportValidity();
+      noteField.setCustomValidity("");
+      return;
+    }
     if (create) act("create", { ...data, invites });
     else if (join)
       act("join", {
@@ -653,9 +772,23 @@ function App() {
     else act(wish ? "wish" : "message", data);
   }
   React.useLayoutEffect(() => {
+    if (toastScreen.current !== screen && screen !== "home") T("");
     scrollTo(0, 0);
     P(-1);
   }, [screen]);
+  const previousY = useRef(0);
+  React.useLayoutEffect(() => {
+    if (modal !== "Sign in") return;
+    window.scrollTo(0, 0);
+    return () => {
+      requestAnimationFrame(() => {
+        scrollTo(0, previousY.current);
+        document
+          .querySelector<HTMLElement>("nav .guide")
+          ?.focus({ preventScroll: true });
+      });
+    };
+  }, [modal]);
   const openGift = (i) => {
     if (selected >= 0) return;
     P(i);
@@ -663,7 +796,7 @@ function App() {
     setTimeout(
       () => {
         if (n !== seq.current) return;
-        celebrate(sound);
+        celebrate();
         go(screen === "draw" ? "mission" : "end");
         P(-1);
       },
@@ -674,7 +807,7 @@ function App() {
     <div
       className={
         "experience " +
-        screen +
+        (modal === "Sign in" ? "adminScreen" : screen) +
         (selected >= 0 ? " opening" : "") +
         (invited ? " invited" : "")
       }
@@ -691,118 +824,175 @@ function App() {
         locked={invited}
         sound={sound}
       />
-      {!invited && <Pill {...{ M, screen, home, sound, S, offline }} />}
-      <main>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={screen}
-            className="page"
-            initial={{ opacity: 0, y: 14, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.995 }}
-            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {screen === "home" ? (
-              <Journey
-                {...{
-                  offline,
-                  M,
-                  startDemo,
-                  claim,
-                  busy,
-                  last: personal,
-                  locked: invited,
-                }}
-              />
-            ) : (
-              <>
-                {screen === "lobby" && (
-                  <button className="back" onClick={home}>
-                    <ArrowLeft size={16} />
-                    Home
-                  </button>
-                )}
-                {screen === "lobby" && (
-                  <FrostedCard>
-                    <small className="eyebrow">
-                      <Users size={15} /> Gift exchange
-                    </small>
-                    <h2>{g.title}</h2>
-                    <Details g={g} />
-                    <CountdownTimer date={g.date} now={now} />
-                    {!g.recipient && !demo && !g.managed && (
-                      <InviteCodeCard g={g} notify={notify} />
-                    )}
-                    <div className="row">
-                      <strong>
-                        {g.players.length} {g.managed ? "players" : "joined"}
-                      </strong>
-                      <span>
-                        {g.recipient
-                          ? "Draw complete"
-                          : g.players.length < 3
-                            ? "Need " + (3 - g.players.length) + " more"
-                            : "Ready to draw"}
-                      </span>
-                    </div>
-                    <div className="bar">
-                      <motion.div
-                        animate={{
-                          width:
-                            Math.min(100, (g.players.length / 3) * 100) + "%",
-                        }}
-                      />
-                    </div>
-                    <div className="people">
-                      {g.players.map((name, i) => (
-                        <ParticipantAvatar
-                          key={i}
-                          name={name}
-                          i={i}
-                          you={i === g.i}
-                          managed={g.managed}
-                        />
-                      ))}
-                    </div>
-                    <p>
-                      One gift each. Stay within budget and keep your identity
-                      secret until exchange day.
-                    </p>
-                    <div className="row tools">
-                      <button onClick={() => M("My wishlist")}>
-                        <Heart /> My wishlist
-                      </button>
-                      <button onClick={() => M("Inbox")}>
-                        <Mail /> Inbox ({g.messages.length})
-                      </button>
-                    </div>
-                    {g.recipient ? (
-                      <ChristmasButton onClick={() => go("mission")}>
-                        <Eye /> View saved match
-                      </ChristmasButton>
-                    ) : g.i === 0 ? (
-                      <ChristmasButton
-                        disabled={g.players.length < 3 || busy}
-                        onClick={() =>
-                          g.pending.length
-                            ? M("Start without pending guests?")
-                            : act("draw")
+      {!invited && modal !== "Sign in" && (
+        <Pill
+          M={(v) => {
+            previousY.current = scrollY;
+            M(v);
+          }}
+          screen={screen}
+          home={home}
+          sound={sound}
+          S={S}
+          offline={offline}
+        />
+      )}
+      {modal === "Sign in" ? (
+        <AdminPage close={() => M("")} />
+      ) : (
+        <main>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={screen}
+              className="page"
+              tabIndex={-1}
+              onAnimationComplete={() => {
+                if (
+                  screen !== "home" &&
+                  !document.querySelector("[role=dialog]") &&
+                  document.activeElement === document.body
+                )
+                  document
+                    .querySelector<HTMLElement>(".page")
+                    ?.focus({ preventScroll: true });
+              }}
+              initial={{ opacity: 0, y: 14, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{
+                opacity: 0,
+                y: -10,
+                scale: 0.995,
+                transition: {
+                  duration: screen === "mission" || reduced ? 0 : 0.14,
+                },
+              }}
+              transition={{
+                duration: reduced ? 0 : 0.32,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            >
+              {screen === "home" ? (
+                <Journey
+                  {...{
+                    offline,
+                    M,
+                    startDemo,
+                    claim,
+                    busy,
+                    last: personal,
+                    locked: invited,
+                  }}
+                />
+              ) : (
+                <>
+                  {(screen === "lobby" || screen === "mission") && (
+                    <button
+                      className="back"
+                      onClick={() => {
+                        if (screen === "lobby") home();
+                        else {
+                          seq.current++;
+                          P(-1);
+                          go("lobby");
                         }
-                      >
-                        <Gift /> Draw names
-                      </ChristmasButton>
-                    ) : (
-                      <p>Waiting for the host to start the draw…</p>
-                    )}
-                    {finale}
-                  </FrostedCard>
-                )}
+                      }}
+                    >
+                      {screen === "mission" ? (
+                        <>
+                          <EyeOff size={16} />
+                          Hide recipient
+                        </>
+                      ) : (
+                        <>
+                          <ArrowLeft size={16} />
+                          Home
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {screen === "lobby" && (
+                    <FrostedCard>
+                      <small className="eyebrow">
+                        <Users size={15} /> Gift exchange
+                      </small>
+                      <h2>{g.title}</h2>
+                      <Details g={g} />
+                      <CountdownTimer date={g.date} now={now} />
+                      {!g.recipient && !demo && !g.managed && (
+                        <InviteCodeCard g={g} notify={notify} />
+                      )}
+                      <Details g={g} />
+                      <CountdownTimer date={g.date} now={now} />
+                      {!g.recipient && !demo && !g.managed && (
+                        <InviteCodeCard g={g} notify={notify} />
+                      )}
+                      <div className="row">
+                        <strong>
+                          {g.players.length} {g.managed ? "players" : "joined"}
+                        </strong>
+                        <span>
+                          {g.recipient
+                            ? "Draw complete"
+                            : g.players.length < 3
+                              ? "Need " + (3 - g.players.length) + " more"
+                              : "Ready to draw"}
+                        </span>
+                      </div>
+                      <div className="bar">
+                        <motion.div
+                          animate={{
+                            width:
+                              Math.min(100, (g.players.length / 3) * 100) + "%",
+                          }}
+                        />
+                      </div>
+                      <div className="people">
+                        {g.players.map((name, i) => (
+                          <ParticipantAvatar
+                            key={i}
+                            name={name}
+                            i={i}
+                            you={i === g.i}
+                            managed={g.managed}
+                          />
+                        ))}
+                      </div>
+                      <p>
+                        One gift each. Stay within budget and keep your identity
+                        secret until exchange day.
+                      </p>
+                      <PlayerTools modal={M} g={g} />
+                      {g.recipient ? (
+                        <Action
+                          priority={finale ? "secondary" : "primary"}
+                          onClick={() => go("mission")}
+                        >
+                          <Eye /> View saved match
+                        </Action>
+                      ) : g.i === 0 ? (
+                        <Action
+                          priority="primary"
+                          disabled={g.players.length < 3 || busy}
+                          onClick={() =>
+                            g.pending.length
+                              ? M("Start without pending guests?")
+                              : act("draw")
+                          }
+                        >
+                          <Gift /> Draw names
+                        </Action>
+                      ) : (
+                        <p>Waiting for the host to start the draw…</p>
+                      )}
+                      {finale}
+                    </FrostedCard>
+                  )}
                 {screen === "mission" && (
                   <SecretRevealCard
+                    busy={busy}
                     g={g}
                     act={act}
                     modal={M}
-                    hide={() => go("lobby")}
                     finale={finale}
                   />
                 )}
@@ -818,9 +1008,9 @@ function App() {
                           </em>{" "}
                           we make.
                         </h2>
-                        <ChristmasButton onClick={home}>
+                        <Action priority="primary" onClick={home}>
                           Return home
-                        </ChristmasButton>
+                        </Action>
                       </>
                     ) : (
                       <>
@@ -845,24 +1035,20 @@ function App() {
                             </>
                           )}
                         </h2>
-                        {screen === "draw" && g?.managed ? null : (
-                          <>
-                            <button
-                              className="present"
-                              disabled={selected >= 0}
-                              aria-label="Tap the gift to reveal your recipient"
-                              onClick={() => openGift(0)}
-                            >
-                              <span className="tapGesture" aria-hidden="true">
-                                <span className="tapRing" />
-                                <Pointer />
-                              </span>
-                            </button>
-                            <p className="tapPrompt">
-                              Tap the gift to reveal your recipient
-                            </p>
-                          </>
-                        )}
+                        <button
+                          className="present"
+                          disabled={selected >= 0}
+                          aria-label="Tap the gift to reveal your recipient"
+                          onClick={() => openGift(0)}
+                        >
+                          <span className="tapGesture" aria-hidden="true">
+                            <span className="tapRing" />
+                            <Pointer />
+                          </span>
+                        </button>
+                        <p className="tapPrompt">
+                          Tap the gift to reveal your recipient
+                        </p>
                       </>
                     )}
                   </div>
@@ -872,66 +1058,94 @@ function App() {
           </motion.div>
         </AnimatePresence>
       </main>
-      {modal && (
+      )}
+      {modal && modal !== "Sign in" && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Admin access" ? (
-            <Admin request={requestJSON} day={day} future={future} />
-          ) : modal === "Saved match" ? (
+          {modal === "Saved exchanges" ? (
             <>
-              <p>
-                Your draw is final. View the same name again on this device.
-              </p>
-              <ChristmasButton onClick={() => act("read", { code: personal })}>
-                View saved match
-              </ChristmasButton>
+              <p>Open your exchange in private. Your match stays the same.</p>
+              <div className="exchangeList">
+                {saved.map((code) => (
+                  <button
+                    className="exchangeRow"
+                    key={code}
+                    disabled={busy}
+                    onClick={() => act("read", { code })}
+                  >
+                    <Gift />
+                    <span>{recent[code] || "View saved match"}</span>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
             </>
           ) : modal === "Play with friends" ? (
             <Friends
               close={() => M("")}
               invite={invite}
-              celebrate={() => celebrate(sound)}
+              celebrate={() => celebrate()}
             />
           ) : modal === "How to play" ? (
             <>
-              <p>
-                <b>Organizing?</b>
-                <br />
-                Choose Admin access, add at least three players and lock the
-                draw. Share each private link with its owner.
-              </p>
-              <p>
-                <b>Playing?</b>
-                <br />
-                Enter your code or open your link and tap Open my gift. Your
-                match is final. Return on this browser to view it.
-              </p>
-              <p>
-                <b>Keep it secret.</b>
-                <br />
-                Add wishes, exchange anonymous notes and track your gift.
-              </p>
-              {screen === "home" ? (
-                <>
-                  <ChristmasButton
-                    onClick={() => {
-                      M("");
-                      startDemo();
-                    }}
-                  >
-                    Try a sample game
-                  </ChristmasButton>
-                  {!offline && (
-                    <ChristmasButton
-                      kind="plain"
-                      onClick={() => M("Admin access")}
-                    >
-                      Admin access
-                    </ChristmasButton>
-                  )}
-                </>
-              ) : (
-                <ChristmasButton onClick={() => M("")}>Got it</ChristmasButton>
+              <div className="guideSteps">
+                <section>
+                  <Ticket />
+                  <div>
+                    <h3>Open your invitation</h3>
+                    <p>
+                      Follow your private link or enter your code, then choose{" "}
+                      <strong>Open my gift</strong>.
+                    </p>
+                    {saved.length > 0 && (
+                      <Action
+                        priority="utility"
+                        onClick={() => M("Saved exchanges")}
+                      >
+                        <History size={16} />
+                        Saved exchanges
+                      </Action>
+                    )}
+                  </div>
+                </section>
+                <section>
+                  <Gift />
+                  <div>
+                    <h3>Reveal your match</h3>
+                    <p>
+                      Tap the gift to see who you’re shopping for. Keep their
+                      name a secret.
+                    </p>
+                  </div>
+                </section>
+                <section>
+                  <Heart />
+                  <div>
+                    <h3>Plan your gift</h3>
+                    <p>
+                      Check their wishlist, send a secret note and track your
+                      gift.
+                    </p>
+                  </div>
+                </section>
+              </div>
+              {!offline && (
+                <p className="hostHint">
+                  Hosting an exchange? Choose <strong>Admin Login</strong> to
+                  invite your group.
+                </p>
               )}
+              <div className="guideFooter">
+                <Action
+                  priority="utility"
+                  onClick={() => {
+                    M("");
+                    startDemo();
+                  }}
+                >
+                  <Play size={16} />
+                  Try a sample game
+                </Action>
+              </div>
             </>
           ) : modal === "Inbox" ? (
             g.messages.length ? (
@@ -950,9 +1164,9 @@ function App() {
                 players will be included. All invitations will close
                 permanently.
               </p>
-              <ChristmasButton onClick={() => act("draw")}>
+              <Action priority="primary" onClick={() => act("draw")}>
                 Draw now
-              </ChristmasButton>
+              </Action>
             </>
           ) : (
             <form onSubmit={submit}>
@@ -962,14 +1176,15 @@ function App() {
                     Game name
                     <input
                       name="title"
+                      pattern={".*\\S.*"}
                       placeholder="The Christmas crew"
                       required
                       maxLength={40}
                     />
                   </label>
                   <div className="fields">
-                    <label>
-                      Gift budget
+                    <div className="budgetField">
+                      <label htmlFor="exchangeBudget">Gift budget</label>
                       <div className="money">
                         <select aria-label="Currency" name="currency">
                           {["₹", "$", "€", "£"].map((c) => (
@@ -977,15 +1192,19 @@ function App() {
                           ))}
                         </select>
                         <input
+                          id="exchangeBudget"
                           name="amount"
                           type="number"
-                          min="1"
+                          aria-label="Gift budget"
+                          step="0.01"
+                          inputMode="decimal"
+                          min="0.01"
                           max="100000000"
                           placeholder="1000"
                           required
                         />
                       </div>
-                    </label>
+                    </div>
                     <label>
                       Exchange date
                       <input
@@ -1016,6 +1235,8 @@ function App() {
                     Your name
                     <input
                       name="name"
+                      autoComplete="given-name"
+                      pattern={".*\\S.*"}
                       required
                       maxLength={40}
                       placeholder="First name"
@@ -1030,9 +1251,11 @@ function App() {
                           {["name", "email"].map((k) => (
                             <input
                               key={k}
-                              aria-label={"Guest " + k}
+                              aria-label={"Guest " + (i + 1) + " " + k}
                               type={k === "email" ? k : "text"}
                               required
+                              maxLength={k === "name" ? 40 : 200}
+                              pattern={k === "name" ? ".*\\S.*" : undefined}
                               placeholder={k}
                               value={v[k]}
                               onChange={(e) =>
@@ -1046,7 +1269,7 @@ function App() {
                           ))}
                           <button
                             type="button"
-                            aria-label="Remove"
+                            aria-label={"Remove guest " + (i + 1)}
                             onClick={() => I(invites.filter((_, j) => j !== i))}
                           >
                             <X />
@@ -1073,6 +1296,7 @@ function App() {
                 </>
               ) : (
                 <textarea
+                  aria-label={wish ? "My wishlist" : "Anonymous note"}
                   name="value"
                   required
                   maxLength={wish ? 400 : 300}
@@ -1084,7 +1308,7 @@ function App() {
                   }
                 />
               )}
-              <ChristmasButton disabled={busy}>
+              <Action priority="primary" disabled={busy}>
                 {create
                   ? "Create exchange"
                   : join
@@ -1092,7 +1316,7 @@ function App() {
                     : wish
                       ? "Save wishlist"
                       : "Send anonymously"}
-              </ChristmasButton>
+              </Action>
             </form>
           )}
         </FestiveModal>

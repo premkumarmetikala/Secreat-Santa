@@ -1,3 +1,4 @@
+import { Action } from "./button";
 import React, { useState, useEffect } from "react";
 import { Gift, EyeOff, Users, Wifi, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
@@ -95,9 +96,9 @@ export function Friends({ close, celebrate, invite }) {
           Joining from another device? Open the link your host shared. For
           different networks, the host needs a public HTTPS server.
         </p>
-        <button className="btn" onClick={() => help(false)}>
+        <Action priority="primary" onClick={() => help(false)}>
           Play on this device instead
-        </button>
+        </Action>
       </div>
     );
   if (!round)
@@ -119,28 +120,30 @@ export function Friends({ close, celebrate, invite }) {
             }}
             placeholder="Prem, Maya, Ravi"
             aria-label="Players"
+            aria-invalid={!!error}
+            aria-describedby={error ? "players-help players-error" : "players-help"}
           />
         </label>
-        <small>Separate names with commas or new lines.</small>
+        <small id="players-help">Separate names with commas or new lines.</small>
         <div className="fields">
           <label>
             Budget (optional)
             <input name="budget" placeholder="₹500" maxLength={24} />
           </label>
           <label>
-            Exchange date
+            Exchange date (optional)
             <input type="date" name="date" />
           </label>
         </div>
-        {error && <p role="alert">{error}</p>}
-        <button className="btn">
+        {error && <p id="players-error" role="alert">{error}</p>}
+        <Action priority="primary">
           <Gift />
           Draw names
-        </button>
-        <button type="button" className="btn plain" onClick={() => help(true)}>
+        </Action>
+        <Action type="button" priority="utility" onClick={() => help(true)}>
           <Wifi />
           Use separate devices
-        </button>
+        </Action>
       </form>
     );
   const { turn, recipients, budget, date } = round;
@@ -150,8 +153,8 @@ export function Friends({ close, celebrate, invite }) {
         <Users />
         <h3>Everyone has a match.</h3>
         <p>Keep your person a secret until the exchange.</p>
-        <button
-          className="btn"
+        <Action
+          priority="primary"
           onClick={() => {
             save(null);
             draft = "";
@@ -159,7 +162,7 @@ export function Friends({ close, celebrate, invite }) {
           }}
         >
           Finish
-        </button>
+        </Action>
       </div>
     );
   return (
@@ -184,8 +187,8 @@ export function Friends({ close, celebrate, invite }) {
           <small>
             Remember the name. This reveal closes permanently when you pass.
           </small>
-          <button
-            className="btn"
+          <Action
+            priority="primary"
             onClick={() => {
               const next = recipients.slice();
               next[turn] = "";
@@ -196,11 +199,11 @@ export function Friends({ close, celebrate, invite }) {
             {turn + 1 === round.names.length
               ? "Hide and finish"
               : "Hide and pass"}
-          </button>
+          </Action>
         </>
       ) : (
-        <button
-          className="btn"
+        <Action
+          priority="primary"
           onClick={() => {
             show(true);
             celebrate();
@@ -208,7 +211,7 @@ export function Friends({ close, celebrate, invite }) {
         >
           <Gift />
           Reveal my match
-        </button>
+        </Action>
       )}
       <small>This round stays here until you refresh or close the page.</small>
     </div>
