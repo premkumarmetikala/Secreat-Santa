@@ -1748,6 +1748,27 @@ header nav .guide {
   font: 680 13px N;
   padding: 0 15px;
 }
+header nav .audioSwap {
+  display: inline-grid;
+  place-items: center;
+  gap: 0;
+  padding: 0;
+}
+header nav .audioSwap svg {
+  grid-area: 1 / 1;
+  width: 20px;
+  height: 20px;
+  transition:
+    opacity 0.25s ease-in-out,
+    filter 0.25s ease-in-out,
+    transform 0.25s ease-in-out;
+}
+header nav .audioSwap svg[aria-hidden="true"] {
+  opacity: 0;
+  filter: blur(2px);
+  transform: scale(0.25);
+  pointer-events: none;
+}
 header nav .guide:hover,
 header nav .audioSwap:hover,
 header nav .flake:hover {
