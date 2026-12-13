@@ -77,8 +77,9 @@ type FilmAudioState = {
   rawBytes: Promise<ArrayBuffer> | null;
   buffer: AudioBuffer | null;
   loopSrc: AudioBufferSourceNode | null;
-  doorOpen: boolean;
-  lastDoorTrigger: number;
+  doorSrc: AudioBufferSourceNode | null;
+  doorGain: GainNode | null;
+  doorActive: boolean;
   unlocked: boolean;
 };
 const filmAudio: FilmAudioState = {
@@ -88,8 +89,9 @@ const filmAudio: FilmAudioState = {
   rawBytes: null,
   buffer: null,
   loopSrc: null,
-  doorOpen: false,
-  lastDoorTrigger: -10,
+  doorSrc: null,
+  doorGain: null,
+  doorActive: false,
   unlocked: false,
 };
 function preloadAudioBytes() {
@@ -108,7 +110,7 @@ function ensureAudioGraph(onReady?: () => void) {
     const ctx: AudioContext = new AC();
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 4800;
+    filter.frequency.value = 6500;
     filter.Q.value = 0.5;
     const gain = ctx.createGain();
     gain.gain.value = 0;
@@ -137,8 +139,9 @@ function startAmbientLoop() {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   src.loop = true;
-  src.loopStart = 0.4;
-  src.loopEnd = Math.min(8.4, Math.max(2, buffer.duration - 3.4));
+  // Loop the forest bells segment continuously at a constant level.
+  src.loopStart = 0.25;
+  src.loopEnd = Math.min(3.1, Math.max(1.5, buffer.duration - 8.5));
   src.connect(filter);
   src.start(0, src.loopStart);
   filmAudio.loopSrc = src;
@@ -146,7 +149,7 @@ function startAmbientLoop() {
 function updateAmbientAudio(
   enabled: boolean,
   gainTarget: number,
-  freqTarget: number,
+  freqTarget = 6500,
   tau = 0.22,
 ) {
   const { ctx, gain, filter, unlocked } = filmAudio;
@@ -160,70 +163,76 @@ function updateAmbientAudio(
   gain.gain.setTargetAtTime(gainTarget, now, tau);
   filter.frequency.setTargetAtTime(freqTarget, now, tau);
 }
-function playDoorSound(open: boolean) {
-  const { ctx } = filmAudio;
-  if (!ctx || ctx.state !== "running") return;
+function stopDoorMusic(tau = 0.18) {
+  const { ctx, doorSrc, doorGain } = filmAudio;
+  filmAudio.doorActive = false;
+  if (!ctx || !doorSrc || !doorGain) return;
   const now = ctx.currentTime;
-  const lp = ctx.createBiquadFilter();
-  lp.type = "lowpass";
-  lp.frequency.setValueAtTime(480, now);
-  lp.Q.setValueAtTime(0.7, now);
-  lp.connect(ctx.destination);
-
-  // Soft wooden latch / cushioned thud (no high-frequency noise)
-  const thud = ctx.createOscillator();
-  const thudGain = ctx.createGain();
-  thud.type = "sine";
-  thud.frequency.setValueAtTime(open ? 150 : 125, now);
-  thud.frequency.exponentialRampToValueAtTime(open ? 62 : 48, now + 0.11);
-  thudGain.gain.setValueAtTime(0.001, now);
-  thudGain.gain.linearRampToValueAtTime(0.18, now + 0.015);
-  thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-  thud.connect(thudGain);
-  thudGain.connect(lp);
-  thud.start(now);
-  thud.stop(now + 0.16);
-
-  // Warm wooden door swing resonance
-  const swing = ctx.createOscillator();
-  const swingGain = ctx.createGain();
-  swing.type = "triangle";
-  swing.frequency.setValueAtTime(open ? 96 : 132, now + 0.02);
-  swing.frequency.exponentialRampToValueAtTime(
-    open ? 138 : 82,
-    now + (open ? 0.36 : 0.32),
-  );
-  swingGain.gain.setValueAtTime(0.001, now + 0.02);
-  swingGain.gain.linearRampToValueAtTime(0.09, now + 0.08);
-  swingGain.gain.exponentialRampToValueAtTime(0.001, now + (open ? 0.38 : 0.34));
-  swing.connect(swingGain);
-  swingGain.connect(lp);
-  swing.start(now + 0.02);
-  swing.stop(now + 0.4);
+  doorGain.gain.cancelScheduledValues(now);
+  doorGain.gain.setTargetAtTime(0, now, tau);
+  const old = doorSrc;
+  setTimeout(() => {
+    try {
+      old.stop();
+      old.disconnect();
+    } catch {}
+  }, Math.round(tau * 4500));
+  filmAudio.doorSrc = null;
+  filmAudio.doorGain = null;
 }
-function syncDoorThreshold(enabled: boolean, pos: number) {
-  const { ctx, unlocked } = filmAudio;
-  if (!ctx || !unlocked || !enabled || document.hidden || ctx.state !== "running")
+function syncDoorMusic(enabled: boolean, pos: number) {
+  const { ctx, buffer, unlocked } = filmAudio;
+  if (
+    !ctx ||
+    !buffer ||
+    !unlocked ||
+    !enabled ||
+    document.hidden ||
+    ctx.state !== "running"
+  ) {
+    stopDoorMusic(0.1);
     return;
+  }
+  // Only play & gradually align door music when entering the doorway section (~frame 52..108).
+  if (pos < 0.48 || pos > 0.98) {
+    if (filmAudio.doorActive) stopDoorMusic(0.18);
+    return;
+  }
   const now = ctx.currentTime;
-  if (!filmAudio.doorOpen && pos >= 0.62) {
-    filmAudio.doorOpen = true;
-    if (now - filmAudio.lastDoorTrigger >= 0.5) {
-      filmAudio.lastDoorTrigger = now;
-      playDoorSound(true);
-    }
-  } else if (filmAudio.doorOpen && pos <= 0.54) {
-    filmAudio.doorOpen = false;
-    if (now - filmAudio.lastDoorTrigger >= 0.5) {
-      filmAudio.lastDoorTrigger = now;
-      playDoorSound(false);
-    }
+  const p = clamp((pos - 0.48) / 0.5);
+  const targetGain = Math.sin(p * Math.PI) * 0.52;
+  if (!filmAudio.doorActive || !filmAudio.doorSrc || !filmAudio.doorGain) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = 3.3;
+    src.loopEnd = Math.min(6.9, Math.max(4.5, buffer.duration - 4.5));
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(5200, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.setTargetAtTime(targetGain, now, 0.14);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(ctx.destination);
+    const startOffset = Math.min(
+      src.loopEnd - 0.1,
+      src.loopStart + p * (src.loopEnd - src.loopStart),
+    );
+    src.start(0, startOffset);
+    filmAudio.doorSrc = src;
+    filmAudio.doorGain = g;
+    filmAudio.doorActive = true;
+  } else {
+    filmAudio.doorGain.gain.setTargetAtTime(targetGain, now, 0.12);
   }
 }
 function playGiftRevealAudio(enabled: boolean) {
   const { ctx, buffer, unlocked } = filmAudio;
   if (!enabled || !unlocked || !ctx || !buffer) return;
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  stopDoorMusic(0.1);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const g = ctx.createGain();
@@ -243,12 +252,13 @@ export function Film({ screen, opening, locked = false, sound = true }) {
   soundRef.current = sound;
   useEffect(() => {
     if (!sound) {
-      updateAmbientAudio(false, 0, 2800, 0.08);
+      updateAmbientAudio(false, 0, 6500, 0.08);
+      stopDoorMusic(0.1);
     } else if (filmAudio.unlocked) {
       updateAmbientAudio(
         true,
-        screen === "home" ? 0.24 : 0.18,
-        screen === "home" ? 3200 : 2600,
+        screen === "home" ? 0.42 : 0.24,
+        6500,
         0.25,
       );
     }
@@ -259,8 +269,8 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       if (soundRef.current && filmAudio.unlocked) {
         updateAmbientAudio(
           true,
-          screen === "home" ? 0.44 : 0.28,
-          screen === "home" ? 5600 : 3800,
+          screen === "home" ? 0.42 : 0.24,
+          6500,
           0.22,
         );
       }
@@ -279,9 +289,12 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       if (ctx.state === "running") markRunning();
       else ctx.resume().then(markRunning).catch(() => {});
     };
+    // Attempt auto-start immediately on load so users don't have to toggle the button.
+    unlock();
     const onVis = () => {
       if (document.hidden) {
-        updateAmbientAudio(false, 0, 2800, 0.06);
+        updateAmbientAudio(false, 0, 6500, 0.06);
+        stopDoorMusic(0.08);
       } else if (soundRef.current && filmAudio.unlocked) {
         applyState();
       }
@@ -290,6 +303,8 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     window.addEventListener("keydown", unlock, { passive: true });
     window.addEventListener("touchstart", unlock, { passive: true });
     window.addEventListener("click", unlock, { passive: true });
+    window.addEventListener("wheel", unlock, { passive: true });
+    window.addEventListener("scroll", unlock, { passive: true });
     window.addEventListener("film-audio-unlock", unlock);
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -297,14 +312,18 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       window.removeEventListener("keydown", unlock);
       window.removeEventListener("touchstart", unlock);
       window.removeEventListener("click", unlock);
+      window.removeEventListener("wheel", unlock);
+      window.removeEventListener("scroll", unlock);
       window.removeEventListener("film-audio-unlock", unlock);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [screen]);
   useEffect(() => {
     if ((screen === "draw" || screen === "finale") && opening) {
-      updateAmbientAudio(soundRef.current, 0.12, 2000, 0.18);
+      updateAmbientAudio(soundRef.current, 0.16, 4000, 0.18);
       playGiftRevealAudio(soundRef.current);
+    } else if (screen !== "home") {
+      stopDoorMusic(0.1);
     }
   }, [screen, opening]);
   useEffect(() => {
@@ -379,16 +398,10 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         i = Math.round(pos * 110);
         syncTitles(pos * 110);
         if (soundRef.current && filmAudio.unlocked && !locked) {
-          const motion = clamp(Math.abs(target - pos) * 14);
-          const gainTarget = 0.42 + motion * 0.43;
-          const freqTarget = 4800 + pos * 3600 + motion * 8500;
-          updateAmbientAudio(
-            true,
-            gainTarget,
-            freqTarget,
-            motion > 0.05 ? 0.14 : 0.45,
-          );
-          syncDoorThreshold(true, pos);
+          updateAmbientAudio(true, 0.42, 6500, 0.25);
+          syncDoorMusic(true, pos);
+        } else {
+          stopDoorMusic(0.1);
         }
       } else if (screen === "invitation") i = 110;
       else if (screen === "lobby") i = 64;
@@ -709,7 +722,13 @@ export function Pill({ M, screen, home, sound, S, offline = false }) {
         <button
           className="audioSwap"
           aria-label={sound ? "Mute" : "Enable sound"}
-          onClick={() => S(!sound)}
+          onClick={() => {
+            if (sound && !filmAudio.unlocked) {
+              window.dispatchEvent(new Event("film-audio-unlock"));
+              return;
+            }
+            S(!sound);
+          }}
         >
           <Volume2 aria-hidden={!sound} />
           <VolumeX aria-hidden={sound} />
