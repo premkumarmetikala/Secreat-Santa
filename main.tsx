@@ -806,22 +806,17 @@ function App() {
       }
     >
       <Film screen={screen} opening={selected >= 0} />
-      <Pill
-        M={(v) => {
-          previousY.current = scrollY;
-          M(v);
-        }}
-        screen={modal === "Sign in" ? "admin" : screen}
-        home={
-          modal === "Sign in"
-            ? () =>
-                document
-                  .querySelector<HTMLButtonElement>(".adminReturn")
-                  ?.click()
-            : home
-        }
-        offline={offline}
-      />
+      {modal !== "Sign in" && (
+        <Pill
+          M={(v) => {
+            previousY.current = scrollY;
+            M(v);
+          }}
+          screen={screen}
+          home={home}
+          offline={offline}
+        />
+      )}
       {modal === "Sign in" ? (
         <AdminPage close={() => M("")} />
       ) : (

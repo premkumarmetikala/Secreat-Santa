@@ -2231,7 +2231,7 @@ html:has(.experience.home) {
 .account .passwordRow .forgot {
   position: static;
   width: auto;
-  margin: -12px 0;
+  margin: -7px 0 0;
   font: 550 13px N;
   color: #f1d6ad;
 }
@@ -2596,7 +2596,7 @@ header nav .music {
   position: relative;
   min-height: 100svh;
   background: radial-gradient(ellipse at top, #392a20, #161411 78%);
-  padding: 110px 20px 48px;
+  padding: max(22px, env(safe-area-inset-top), 5svh) 20px 40px;
 }
 .adminScreen .teamSheet {
   position: relative;
@@ -2794,13 +2794,11 @@ button.utilityAction,
   body
     :is(
       nav button,
-      .utilityAction,
       .instructions,
-      .adminReturn,
       .tools button,
       .close,
       .track button,
-      .organizer button:not(.btn, .entry, .dangerLink),
+      .organizer button:not(.btn, .entry, .dangerLink, .textLink, .teamBack),
       .invite button,
       .back
     ):enabled:hover {
@@ -2867,4 +2865,44 @@ button.utilityAction,
   .experience header nav button:enabled:hover {
     background-color: #ffffff30;
   }
+}
+
+.adminScreen .adminContent:has(.account) {
+  display: flex;
+  justify-content: center;
+}
+.adminScreen .adminReturn,
+.organizer .teamBack {
+  color: var(--muted);
+}
+.account .emailAlternative {
+  color: var(--tint);
+  margin: -4px auto 0;
+  gap: 8px;
+  font: 600 14px N;
+}
+.account .textLink,
+.adminReturn,
+.organizer .teamBack,
+button.utilityAction {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  background: none;
+  border: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  body :is(.textLink, .adminReturn, .teamBack, .utilityAction):enabled:hover {
+    color: #ffe4b5;
+    text-decoration-color: currentColor;
+    background: transparent;
+    filter: none;
+  }
+}
+.account .passField:has(.forgot) {
+  margin-top: -5px;
+}
+.account .passField:has(.forgot) input {
+  margin-top: 0;
 }

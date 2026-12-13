@@ -36,9 +36,21 @@ try {
   await tap("Mute music");
   await p.waitForTimeout(1700);
   assert((await level()) < 0.01);
+  await tap("Enable music");
   await tap("Admin Login");
   await p.locator("[name=email]").waitFor();
   assert.equal(await p.getByRole("dialog").count(), 0);
+  assert.equal(await p.locator("nav").count(), 0);
+  assert.equal(await p.evaluate(() => window.master.context.state), "closed");
+  await tap("Create an account");
+  await p.locator("[name=fullName]").waitFor();
+  assert.equal(await p.locator("nav").count(), 0);
+  const back = p.getByRole("button", { name: "Sign in", exact: true });
+  await back.hover();
+  assert.equal(
+    await back.evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgba(0, 0, 0, 0)",
+  );
   await p.screenshot({ path: "/tmp/inline.png" });
 } finally {
   await b.close();

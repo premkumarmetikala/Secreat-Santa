@@ -480,7 +480,11 @@ export function Admin({ request, day, future, initial }) {
           >
             {seconds ? "Resend in " + seconds + "s" : "Resend email"}
           </Action>
-          <button disabled={busy} onClick={() => switchMode("signin")}>
+          <button
+            className="textLink"
+            disabled={busy}
+            onClick={() => switchMode("signin")}
+          >
             Back to sign in
           </button>
         </div>
@@ -509,7 +513,8 @@ export function Admin({ request, day, future, initial }) {
               }
             </p>
             {!local.current &&
-              (mode === "signin" || (google && mode === "signup")) && (
+              google &&
+              (mode === "signin" || mode === "signup") && (
                 <>
                   <div className="methods">
                     {google && (
@@ -552,16 +557,6 @@ export function Admin({ request, day, future, initial }) {
                           />
                         </svg>
                         {mode === "signup" ? "Continue with Google" : "Google"}
-                      </button>
-                    )}
-                    {mode === "signin" && !local.current && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => switchMode("link")}
-                      >
-                        <Mail size={17} />
-                        {google ? "Email link" : "Sign in with an email link"}
                       </button>
                     )}
                   </div>
@@ -613,7 +608,7 @@ export function Admin({ request, day, future, initial }) {
                   {mode === "signin" && !local.current && (
                     <button
                       type="button"
-                      className="forgot"
+                      className="forgot textLink"
                       disabled={busy}
                       onClick={() => switchMode("forgot")}
                     >
@@ -663,6 +658,17 @@ export function Admin({ request, day, future, initial }) {
                     reset: "Save new password",
                   }[mode]}
             </Action>
+            {mode === "signin" && !local.current && (
+              <button
+                className="textLink emailAlternative"
+                type="button"
+                disabled={busy}
+                onClick={() => switchMode("link")}
+              >
+                <Mail size={16} />
+                Sign in with an email link
+              </button>
+            )}
             {local.current && <small>Local account on this server only.</small>}
           </form>
           {mode !== "reset" && (
@@ -673,6 +679,7 @@ export function Admin({ request, day, future, initial }) {
                   ? "New here?"
                   : ""}{" "}
               <button
+                className="textLink"
                 type="button"
                 disabled={busy}
                 onClick={() =>
