@@ -16,6 +16,11 @@
   src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2");
   font-weight: 100 900;
 }
+@font-face {
+  font-family: A;
+  src: url("./anastasia-script.ttf") format("truetype");
+  font-weight: 400;
+}
 :root {
   font:
     650 16px/1.45 N,
@@ -24,6 +29,10 @@
   background: #092e2c;
   --gold: #ffda91;
   --ink: #123c32;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
 }
 button,
 a,
@@ -32,7 +41,7 @@ select {
   touch-action: manipulation;
 }
 button {
-  transition: 0.23s;
+  transition: transform 0.28s var(--ease), background 0.28s var(--ease), border-color 0.28s var(--ease), opacity 0.28s var(--ease), box-shadow 0.28s var(--ease), scale 0.22s var(--ease);
 }
 button:active {
   scale: 0.96;
@@ -860,7 +869,7 @@ select {
   object-fit: cover;
   position: absolute;
   inset: 0;
-  transition: filter 0.9s;
+  transition: filter 0.9s var(--ease);
 }
 .veil {
   background:
@@ -1248,6 +1257,70 @@ select option {
   width: min(42vw, 320px);
   height: 32svh;
   top: 22svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tapGesture {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 28px;
+  pointer-events: none;
+}
+.tapGesture svg {
+  width: 28px;
+  height: 28px;
+  color: #fffaf1;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 3px 12px #000000b3);
+  animation: tapHand 1.9s var(--ease) infinite;
+}
+.tapRing {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid #ffda91d9;
+  box-shadow: 0 0 12px #ffda9166;
+  animation: tapRipple 1.9s var(--ease) infinite;
+}
+.tapPrompt {
+  margin: 0;
+  font: 500 15px N;
+  letter-spacing: 0.01em;
+  color: #fff6e6e6;
+  text-shadow: 0 2px 14px #090402cc;
+}
+@keyframes tapHand {
+  0%,
+  100% {
+    transform: translate3d(4px, 6px, 0) scale(1);
+  }
+  38% {
+    transform: translate3d(0, 0, 0) scale(0.88);
+  }
+  58% {
+    transform: translate3d(2px, 3px, 0) scale(0.96);
+  }
+}
+@keyframes tapRipple {
+  0%,
+  25% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  40% {
+    opacity: 0.95;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
 }
 .opening .cinema,
 .opening .veil,
@@ -1433,7 +1506,7 @@ select option {
   }
 }
 .home {
-  height: 540svh;
+  height: 240svh;
 }
 .experience header {
   padding: 0;
@@ -1554,7 +1627,7 @@ h2.storyTitle {
     margin-top: 21svh;
   }
   .home h1 {
-    font-size: 15vw;
+    font-size: clamp(30px, 9.2vw, 44px);
   }
   .draw .back,
   .finale .back {
@@ -1627,7 +1700,7 @@ header nav {
   gap: 10px;
   flex-wrap: wrap;
   width: 95%;
-  animation: enter 0.35s ease-out;
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease), visibility 0.45s;
 }
 .nextActions button {
   height: 48px;
@@ -1639,9 +1712,26 @@ header nav {
   color: #fffaef;
   border-color: #fff5;
 }
-.journey:not([data-finished="true"]) .nextActions,
+.scrollPrompt {
+  transition: opacity 0.35s var(--ease), transform 0.35s var(--ease), visibility 0.35s;
+}
+.journey:not([data-finished="true"]) .nextActions {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 16px, 0);
+}
+.journey[data-finished="true"] .nextActions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+}
 .journey[data-finished="true"] .scrollPrompt {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 8px, 0);
 }
 @media (max-width: 640px) {
   .nextActions {
@@ -1708,6 +1798,7 @@ header nav .guide {
   border: 0;
   border-radius: 999px;
   height: 44px;
+  background: #ffffff16;
   transition:
     background-color 0.2s,
     transform 0.2s;
@@ -1724,7 +1815,6 @@ header nav .flake:hover svg {
 header nav .guide {
   font: 680 13px N;
   padding: 0 15px;
-  background: #ffffff16;
 }
 header nav .guide:hover,
 header nav .audioSwap:hover,
@@ -1951,6 +2041,9 @@ header nav button:focus-visible {
   flex: none;
 }
 .nextActions .under button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: none;
   height: 44px;
   min-height: 44px;
@@ -1958,6 +2051,37 @@ header nav button:focus-visible {
   font: 650 14px N;
   color: #fff6e6;
   text-shadow: 0 1px 7px #120702;
+}
+.nextActions .under svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+.nextActions .credit {
+  margin: 4px 0 0;
+  font: 400 12px N;
+  color: #fff6e6b8;
+  text-shadow: none;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  text-align: center;
+}
+.nextActions .creditSig {
+  height: 2.05em;
+  width: auto;
+  flex: none;
+  overflow: visible;
+  display: inline-block;
+  transform: translateY(0.16em);
+  cursor: pointer;
+  transition: filter 0.25s ease;
+}
+.nextActions .creditSig:hover {
+  filter: drop-shadow(0 0 8px #ffda9155);
 }
 .under button:hover {
   text-decoration: underline;
@@ -2058,4 +2182,77 @@ header nav button:focus-visible {
   .claim {
     padding: 3px 3px 3px 16px;
   }
+}
+.home.invited {
+  height: 100svh;
+  overflow: hidden;
+}
+.invited:not(.home):not(.draw):not(.finale) main {
+  padding-top: 32px;
+}
+.invited.draw .back,
+.invited.finale .back {
+  top: max(20px, 3.5svh);
+}
+.home h1.storyTitle {
+  font-size: clamp(38px, min(4.6vw, 7.6svh), 74px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+.home h2.storyTitle,
+.cinema h2 {
+  font-size: clamp(30px, min(3.8vw, 6.4svh), 60px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 640px) {
+  .home h1.storyTitle {
+    font-size: clamp(30px, 9.2vw, 44px);
+  }
+  .home h2.storyTitle,
+  .cinema h2 {
+    font-size: clamp(26px, 7.8vw, 38px);
+  }
+}
+@media (max-height: 550px) {
+  .home h2.storyTitle,
+  .cinema h2 {
+    font-size: clamp(24px, 5.8svh, 44px);
+  }
+}
+.home .storyTitle em,
+.cinema h2 em {
+  font-style: normal;
+  font-weight: 500;
+}
+.swash {
+  display: inline-block;
+  font-family: A;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 1.26em;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  text-shadow: 0 2px 18px #140e08a6;
+}
+.swashG {
+  margin-left: 0.02em;
+  margin-right: 0.14em;
+}
+.swashP {
+  margin-left: 0.03em;
+  margin-right: 0.08em;
+}
+.swashS {
+  margin-left: 0.03em;
+  margin-right: 0.07em;
+}
+.swashE {
+  margin-left: 0.03em;
+  margin-right: 0.07em;
+}
+.swashM {
+  margin-left: 0.03em;
+  margin-right: 0.08em;
 }

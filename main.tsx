@@ -33,8 +33,8 @@ import {
   Share2,
 } from "lucide-react";
 import { Button } from "./button";
-import { Film, Journey, Pill } from "./cinema";
-import { Snowflake, ArrowRight } from "lucide-react";
+import { Film, Journey, Pill, Swash } from "./cinema";
+import { Snowflake, ArrowRight, Pointer } from "lucide-react";
 import confetti from "canvas-confetti";
 import { createClient } from "@supabase/supabase-js";
 import "./style.css";
@@ -58,6 +58,7 @@ const day = (d = new Date()) =>
 const future = day(new Date(Date.now() + 7 * 864e5));
 const params = new URLSearchParams(location.hash.slice(1)),
   invite = params.get("code"),
+  copiedLink = params.has("invite") || params.has("code"),
   hosted = document.documentElement.dataset.exchange === "vercel",
   offline = !hosted && document.documentElement.dataset.exchange !== "online";
 let client, ctx: AudioContext;
@@ -439,6 +440,7 @@ function Details({ g }) {
 function App() {
   const [g, set] = state<Game>(null),
     [screen, go] = state("home"),
+    [invited, setInvited] = state(copiedLink),
     [modal, M] = state(
       invite
         ? offline
@@ -472,6 +474,7 @@ function App() {
     P(-1);
     seq.current++;
     set(null);
+    setInvited(false);
     go("home");
     M("");
     B(false);
@@ -496,13 +499,6 @@ function App() {
     }, 5000);
     return () => clearInterval(t);
   }, [g?.code, busy]);
-  useEffect(() => {
-    if (!offline && params.has("invite")) {
-      const link = () => scrollTo(0, document.documentElement.scrollHeight);
-      const frame = requestAnimationFrame(link);
-      return () => cancelAnimationFrame(frame);
-    }
-  }, []);
   async function claim(ticket: string) {
     if (busy) return;
     const n = ++seq.current;
@@ -676,7 +672,12 @@ function App() {
   };
   return (
     <div
-      className={"experience " + screen + (selected >= 0 ? " opening" : "")}
+      className={
+        "experience " +
+        screen +
+        (selected >= 0 ? " opening" : "") +
+        (invited ? " invited" : "")
+      }
       onPointerDown={() => {
         if (sound && window.AudioContext) {
           ctx ??= new AudioContext();
@@ -684,39 +685,43 @@ function App() {
         }
       }}
     >
-      <Film screen={screen} opening={selected >= 0} />
-      <Pill {...{ M, screen, home, sound, S }} />
+      <Film
+        screen={screen}
+        opening={selected >= 0}
+        locked={invited}
+        sound={sound}
+      />
+      {!invited && <Pill {...{ M, screen, home, sound, S, offline }} />}
       <main>
         <AnimatePresence mode="wait">
           <motion.div
             key={screen}
             className="page"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24 }}
+            initial={{ opacity: 0, y: 14, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.995 }}
+            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
           >
             {screen === "home" ? (
               <Journey
-                {...{ offline, M, startDemo, claim, busy, last: personal }}
+                {...{
+                  offline,
+                  M,
+                  startDemo,
+                  claim,
+                  busy,
+                  last: personal,
+                  locked: invited,
+                }}
               />
             ) : (
               <>
-                <button
-                  className="back"
-                  onClick={() => {
-                    if (screen === "lobby") home();
-                    else {
-                      seq.current++;
-                      P(-1);
-                      go("lobby");
-                    }
-                  }}
-                >
-                  <ArrowLeft size={16} />
-                  {screen === "lobby" ? "Home" : "Exchange"}
-                  {demo ? " · Demo" : ""}
-                </button>
+                {screen === "lobby" && (
+                  <button className="back" onClick={home}>
+                    <ArrowLeft size={16} />
+                    Home
+                  </button>
+                )}
                 {screen === "lobby" && (
                   <FrostedCard>
                     <small className="eyebrow">
@@ -806,7 +811,12 @@ function App() {
                     {screen === "end" ? (
                       <>
                         <h2>
-                          The best gifts are the <em>memories we make.</em>
+                          The best gifts are the{" "}
+                          <em>
+                            <Swash ch="M" />
+                            emories
+                          </em>{" "}
+                          we make.
                         </h2>
                         <ChristmasButton onClick={home}>
                           Return home
@@ -815,25 +825,42 @@ function App() {
                     ) : (
                       <>
                         <h2>
-                          {screen === "draw"
-                            ? "A gift awaits."
-                            : "It’s exchange day."}
+                          {screen === "draw" ? (
+                            <>
+                              A{" "}
+                              <em>
+                                <Swash ch="G" />
+                                ift
+                              </em>{" "}
+                              awaits.
+                            </>
+                          ) : (
+                            <>
+                              It’s{" "}
+                              <em>
+                                <Swash ch="E" />
+                                xchange
+                              </em>{" "}
+                              day.
+                            </>
+                          )}
                         </h2>
                         {screen === "draw" && g?.managed ? null : (
                           <>
-                            {" "}
                             <button
                               className="present"
-                              aria-label="Open the present"
-                              onClick={() => openGift(0)}
-                            />
-                            <button
-                              className="lead"
                               disabled={selected >= 0}
+                              aria-label="Tap the gift to reveal your recipient"
                               onClick={() => openGift(0)}
                             >
-                              Unwrap your gift <ArrowRight />
+                              <span className="tapGesture" aria-hidden="true">
+                                <span className="tapRing" />
+                                <Pointer />
+                              </span>
                             </button>
+                            <p className="tapPrompt">
+                              Tap the gift to reveal your recipient
+                            </p>
                           </>
                         )}
                       </>

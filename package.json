@@ -31,6 +31,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.91.0",
+    "opentype.js": "^2.0.2",
     "playwright": "^1.66.0",
     "prettier": "^3.10.2",
     "radix-ui": "^1.8.4",
