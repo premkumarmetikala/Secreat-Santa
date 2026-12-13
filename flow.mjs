@@ -24,14 +24,30 @@ try {
   await p.waitForTimeout(550);
   await p.screenshot({ path: "/tmp/end.png" });
   const tap = (name) => click(p, name);
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await p.route("**/config", async (route) => {
+    await gate;
+    await route.continue();
+  });
   await tap("Admin Login");
   await tap("Create an account");
   const fill = (key, v) => p.locator("input[name=" + key + "]").fill(v);
-  await fill("fullName", "Prem");
+  assert.deepEqual(
+    await p
+      .locator(".account input")
+      .evaluateAll((fields) => fields.map((f) => f.name)),
+    ["companyName", "email", "password"],
+  );
+  await p.screenshot({ path: "/tmp/newsignup.png", fullPage: true });
+  release();
+  await fill("companyName", "Office");
   await fill("email", "test@example.org");
   await fill("password", "Christmas!123");
   await tap("Create account");
-  await fill("company", "Office");
+  assert.equal(await p.locator("[name=company]").inputValue(), "Office");
   await fill("title", "Snow");
   await fill("amount", "200");
   assert.equal(

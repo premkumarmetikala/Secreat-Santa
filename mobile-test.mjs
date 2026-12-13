@@ -63,7 +63,7 @@ try {
   await p.waitForTimeout(500);
   await p.screenshot({ path: "/tmp/sign-in.png" });
   await tap("Create an account");
-  await p.locator("[name=fullName]").fill("Prem");
+  await p.locator("[name=companyName]").fill("Prem");
   await p.locator("[name=password]").fill("testing123");
   await tap("Show password");
   assert.equal(await p.locator("[name=password]").getAttribute("type"), "text");

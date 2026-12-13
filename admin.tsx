@@ -31,7 +31,7 @@ function messageFor(error) {
 let adminClient;
 export function Admin({ request, day, future, initial }) {
   const [address, addressTo] = state(""),
-    [fullName, nameTo] = state(""),
+    [companyName, setCompanyName] = state(""),
     [visible, reveal] = state(false),
     [kind, sentFor] = state(""),
     [seconds, count] = state(0),
@@ -50,7 +50,16 @@ export function Admin({ request, day, future, initial }) {
   const [dirty, mark] = state(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const [google, enableGoogle] = state(false);
-  const [mode, set] = state("loading"),
+  const [ready, setReady] = state(false);
+  const connection = useRef<(() => Promise<void>) | null>(null);
+  const [mode, set] = state(() =>
+      localStorage.adminToken ||
+      localStorage.getItem("santa-organizer") ||
+      /access_token=|error_description=/.test(location.hash) ||
+      location.search === "?admin=1"
+        ? "loading"
+        : initial,
+    ),
     [busy, wait] = state(false),
     [error, fail] = state(""),
     [note, tell] = state(""),
@@ -124,9 +133,9 @@ export function Admin({ request, day, future, initial }) {
   }
   useEffect(() => {
     let live = true;
-    (async () => {
+    async function initialize() {
       const c = await request("/config");
-      if (!live) return;
+      if (!live) throw Error("Sign-in closed.");
       local.current = !c.url;
       network(c.lan?.[0] || "");
       const callback = new URLSearchParams(location.hash.slice(1));
@@ -148,13 +157,14 @@ export function Admin({ request, day, future, initial }) {
       const session = local.current
         ? localStorage.adminToken
         : (await adminClient.auth.getSession()).data.session;
-      if (!live) return;
+      if (!live) throw Error("Sign-in closed.");
       if (
         callback.has("access_token") ||
         callback.has("error_description") ||
         location.search === "?admin=1"
       )
         history.replaceState(null, "", location.pathname);
+      setReady(true);
       if (
         callback.has("error_description") ||
         (callback.has("access_token") &&
@@ -167,7 +177,7 @@ export function Admin({ request, day, future, initial }) {
         return;
       }
       if (!session) {
-        set(initial);
+        set((current) => (current === "loading" ? initial : current));
         return;
       }
       org(
@@ -179,9 +189,17 @@ export function Admin({ request, day, future, initial }) {
         return;
       }
       await refresh(true);
-    })().catch((e) => {
+    }
+    let pending: Promise<void> | undefined;
+    connection.current = () =>
+      (pending ??= initialize().catch((e) => {
+        pending = undefined;
+        throw e;
+      }));
+    connection.current().catch((e) => {
+      if (!live) return;
       fail(messageFor(e));
-      set("signin");
+      set((current) => (current === "loading" ? "signin" : current));
     });
     return () => {
       live = false;
@@ -226,8 +244,8 @@ export function Admin({ request, day, future, initial }) {
       warn(reason);
       form.elements.namedItem(name)?.focus();
     }
-    if (signup && !fullName.trim())
-      return reject("fullName", "Enter your full name.");
+    if (signup && !companyName.trim())
+      return reject("companyName", "Enter your company name.");
     if (mode !== "reset" && (!email || !form.elements.email.validity.valid))
       return reject("email", "Enter a valid email address.");
     if ((signup || mode === "reset") && password.length < 8)
@@ -236,11 +254,12 @@ export function Admin({ request, day, future, initial }) {
       return reject("password", "Enter your password.");
     warn("");
     await task(async () => {
+      await connection.current!();
       if (local.current) {
         const r = await post({
           email,
           password,
-          company: fullName.trim(),
+          company: companyName.trim(),
           op: signup ? "register" : "login",
         });
         localStorage.adminToken = r.token;
@@ -260,7 +279,7 @@ export function Admin({ request, day, future, initial }) {
               email,
               password,
               options: {
-                data: { full_name: fullName.trim() },
+                data: { company: companyName.trim() },
                 emailRedirectTo: location.origin + "/",
               },
             })
@@ -510,7 +529,7 @@ export function Admin({ request, day, future, initial }) {
             <p>
               {
                 {
-                  signup: "Create your first Secret Santa exchange.",
+                  signup: "Set up your company’s Secret Santa exchange.",
                   signin: "Pick up where you left off.",
                   forgot: "Enter your email to get a reset link.",
                   reset: "Choose a password with at least 8 characters.",
@@ -518,77 +537,73 @@ export function Admin({ request, day, future, initial }) {
                 }[mode]
               }
             </p>
-            {!local.current &&
-              google &&
-              (mode === "signin" || mode === "signup") && (
-                <>
-                  <div className="methods">
-                    {google && (
-                      <button
-                        className="google"
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          task(async () => {
-                            const { error } =
-                              await adminClient.auth.signInWithOAuth({
-                                provider: "google",
-                                options: { redirectTo: location.origin + "/" },
-                              });
-                            if (error) throw error;
-                          })
-                        }
+            {ready && !local.current && google && mode === "signin" && (
+              <>
+                <div className="methods">
+                  {google && (
+                    <button
+                      className="google"
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        task(async () => {
+                          const { error } =
+                            await adminClient.auth.signInWithOAuth({
+                              provider: "google",
+                              options: { redirectTo: location.origin + "/" },
+                            });
+                          if (error) throw error;
+                        })
+                      }
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
                       >
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path
-                            fill="#4285F4"
-                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.54H2.15v2.84A11 11 0 0 0 12 23Z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86Z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.3 9.14 5.37 12 5.37Z"
-                          />
-                        </svg>
-                        {mode === "signup" ? "Continue with Google" : "Google"}
-                      </button>
-                    )}
-                  </div>
-                  <span className="divider">
-                    {mode === "signup" ? "or with email" : "or with password"}
-                  </span>
-                </>
-              )}
+                        <path
+                          fill="#4285F4"
+                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.05 5.05 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.05-3.71 1.05-2.86 0-5.29-1.93-6.16-4.54H2.15v2.84A11 11 0 0 0 12 23Z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.84 14.09a6.6 6.6 0 0 1 0-4.18V7.07H2.15a11 11 0 0 0 0 9.86Z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.85 6.07l3.69 2.84C6.71 7.3 9.14 5.37 12 5.37Z"
+                        />
+                      </svg>
+                      Google
+                    </button>
+                  )}
+                </div>
+                <span className="divider">or with password</span>
+              </>
+            )}
             {mode === "signup" && (
               <label>
-                Full name
+                Company name
                 <input
-                  name="fullName"
-                  {...validationProps("fullName")}
-                  autoComplete="name"
-                  placeholder="Your name"
+                  name="companyName"
+                  {...validationProps("companyName")}
+                  autoComplete="organization"
+                  placeholder="Acme Corporation"
                   maxLength={60}
-                  value={fullName}
-                  onChange={(e) => nameTo(e.target.value)}
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
                   required
                 />
               </label>
             )}
             {mode !== "reset" && (
               <label>
-                Email address
+                Email
                 <input
                   type="email"
                   name="email"
@@ -609,9 +624,9 @@ export function Admin({ request, day, future, initial }) {
                       ? "Password"
                       : mode === "reset"
                         ? "New password"
-                        : "Create password"}
+                        : "Password"}
                   </label>{" "}
-                  {mode === "signin" && !local.current && (
+                  {mode === "signin" && ready && !local.current && (
                     <button
                       type="button"
                       className="forgot textLink"
@@ -664,7 +679,7 @@ export function Admin({ request, day, future, initial }) {
                     reset: "Save new password",
                   }[mode]}
             </Action>
-            {mode === "signin" && !local.current && (
+            {mode === "signin" && ready && !local.current && (
               <button
                 className="textLink emailAlternative"
                 type="button"
@@ -722,7 +737,7 @@ export function Admin({ request, day, future, initial }) {
                   list([]);
                   identify("");
                   addressTo("");
-                  nameTo("");
+                  setCompanyName("");
                   org("");
                   edit([]);
                   switchMode("signin");
@@ -788,7 +803,7 @@ export function Admin({ request, day, future, initial }) {
                   name="company"
                   required
                   maxLength={60}
-                  defaultValue={local.current ? "" : company}
+                  defaultValue={company}
                 />
               </label>
               <div className="fields">

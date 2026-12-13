@@ -43,7 +43,7 @@ try {
   assert.equal(await p.locator("nav").count(), 0);
   assert.equal(await p.evaluate(() => window.master.context.state), "closed");
   await tap("Create an account");
-  await p.locator("[name=fullName]").waitFor();
+  await p.locator("[name=companyName]").waitFor();
   assert.equal(await p.locator("nav").count(), 0);
   const back = p.getByRole("button", { name: "Sign in", exact: true });
   await back.hover();
