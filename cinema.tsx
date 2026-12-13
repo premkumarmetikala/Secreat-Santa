@@ -76,14 +76,9 @@ type FilmAudioState = {
   filter: BiquadFilterNode | null;
   rawBytes: Promise<ArrayBuffer> | null;
   buffer: AudioBuffer | null;
-  revBuffer: AudioBuffer | null;
   loopSrc: AudioBufferSourceNode | null;
-  doorSrc: AudioBufferSourceNode | null;
-  doorGain: GainNode | null;
-  doorDir: number;
-  startedAt: number;
-  startedOffset: number;
-  rate: number;
+  doorOpen: boolean;
+  lastDoorTrigger: number;
   unlocked: boolean;
 };
 const filmAudio: FilmAudioState = {
@@ -92,25 +87,11 @@ const filmAudio: FilmAudioState = {
   filter: null,
   rawBytes: null,
   buffer: null,
-  revBuffer: null,
   loopSrc: null,
-  doorSrc: null,
-  doorGain: null,
-  doorDir: 0,
-  startedAt: 0,
-  startedOffset: 0,
-  rate: 1,
+  doorOpen: false,
+  lastDoorTrigger: -10,
   unlocked: false,
 };
-function reverseAudioBuffer(ctx: AudioContext, buf: AudioBuffer) {
-  const rev = ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
-  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-    const src = buf.getChannelData(ch);
-    const dst = rev.getChannelData(ch);
-    for (let i = 0, n = src.length; i < n; i++) dst[i] = src[n - 1 - i];
-  }
-  return rev;
-}
 function preloadAudioBytes() {
   if (!filmAudio.rawBytes && typeof window !== "undefined") {
     filmAudio.rawBytes = fetch(filmAudioUrl)
@@ -144,7 +125,6 @@ function ensureAudioGraph(onReady?: () => void) {
       .then((buf) => {
         if (!buf) return;
         filmAudio.buffer = buf;
-        filmAudio.revBuffer = reverseAudioBuffer(ctx, buf);
         startAmbientLoop();
         onReady?.();
       })
@@ -180,97 +160,70 @@ function updateAmbientAudio(
   gain.gain.setTargetAtTime(gainTarget, now, tau);
   filter.frequency.setTargetAtTime(freqTarget, now, tau);
 }
-function stopDoorCue(tau = 0.12) {
-  const { ctx, doorSrc, doorGain } = filmAudio;
-  if (!ctx || !doorSrc || !doorGain) {
-    filmAudio.doorDir = 0;
-    return;
-  }
+function playDoorSound(open: boolean) {
+  const { ctx } = filmAudio;
+  if (!ctx || ctx.state !== "running") return;
   const now = ctx.currentTime;
-  doorGain.gain.cancelScheduledValues(now);
-  doorGain.gain.setTargetAtTime(0, now, tau);
-  const old = doorSrc;
-  setTimeout(() => {
-    try {
-      old.stop();
-      old.disconnect();
-    } catch {}
-  }, Math.round(tau * 4500));
-  filmAudio.doorSrc = null;
-  filmAudio.doorGain = null;
-  filmAudio.doorDir = 0;
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(480, now);
+  lp.Q.setValueAtTime(0.7, now);
+  lp.connect(ctx.destination);
+
+  // Soft wooden latch / cushioned thud (no high-frequency noise)
+  const thud = ctx.createOscillator();
+  const thudGain = ctx.createGain();
+  thud.type = "sine";
+  thud.frequency.setValueAtTime(open ? 150 : 125, now);
+  thud.frequency.exponentialRampToValueAtTime(open ? 62 : 48, now + 0.11);
+  thudGain.gain.setValueAtTime(0.001, now);
+  thudGain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+  thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+  thud.connect(thudGain);
+  thudGain.connect(lp);
+  thud.start(now);
+  thud.stop(now + 0.16);
+
+  // Warm wooden door swing resonance
+  const swing = ctx.createOscillator();
+  const swingGain = ctx.createGain();
+  swing.type = "triangle";
+  swing.frequency.setValueAtTime(open ? 96 : 132, now + 0.02);
+  swing.frequency.exponentialRampToValueAtTime(
+    open ? 138 : 82,
+    now + (open ? 0.36 : 0.32),
+  );
+  swingGain.gain.setValueAtTime(0.001, now + 0.02);
+  swingGain.gain.linearRampToValueAtTime(0.09, now + 0.08);
+  swingGain.gain.exponentialRampToValueAtTime(0.001, now + (open ? 0.38 : 0.34));
+  swing.connect(swingGain);
+  swingGain.connect(lp);
+  swing.start(now + 0.02);
+  swing.stop(now + 0.4);
 }
-function syncDoorCue(enabled: boolean, pos: number, target: number, dt: number) {
-  const { ctx, buffer, revBuffer, unlocked } = filmAudio;
-  if (
-    !ctx ||
-    !buffer ||
-    !revBuffer ||
-    !unlocked ||
-    !enabled ||
-    document.hidden ||
-    ctx.state !== "running"
-  ) {
-    stopDoorCue(0.08);
+function syncDoorThreshold(enabled: boolean, pos: number) {
+  const { ctx, unlocked } = filmAudio;
+  if (!ctx || !unlocked || !enabled || document.hidden || ctx.state !== "running")
     return;
-  }
-  const diff = target - pos;
-  const absDiff = Math.abs(diff);
-  // Only sync the door opening/entering and closing cue in the doorway zone (~frame 50..110).
-  if (pos < 0.45 || absDiff <= 0.0005) {
-    stopDoorCue(0.14);
-    return;
-  }
   const now = ctx.currentTime;
-  const dir = diff > 0 ? 1 : -1;
-  const videoTime = clamp(pos) * ((110 / 192) * 12);
-  const desiredOffset = Math.max(
-    0,
-    Math.min(
-      buffer.duration - 0.1,
-      dir === 1 ? videoTime : buffer.duration - videoTime,
-    ),
-  );
-  const frameDeltaSec = ((absDiff * 110) / 192) * 12;
-  const desiredRate = Math.max(
-    0.75,
-    Math.min(2.1, (frameDeltaSec / Math.max(0.01, dt)) * 0.22 + 0.85),
-  );
-  const estOffset =
-    filmAudio.startedOffset + (now - filmAudio.startedAt) * filmAudio.rate;
-  if (
-    filmAudio.doorDir !== dir ||
-    !filmAudio.doorSrc ||
-    !filmAudio.doorGain ||
-    Math.abs(estOffset - desiredOffset) > 0.45
-  ) {
-    stopDoorCue(0.035);
-    const src = ctx.createBufferSource();
-    src.buffer = dir === 1 ? buffer : revBuffer;
-    src.playbackRate.value = desiredRate;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.55, now + 0.045);
-    src.connect(g);
-    g.connect(ctx.destination);
-    src.start(0, desiredOffset);
-    filmAudio.doorSrc = src;
-    filmAudio.doorGain = g;
-    filmAudio.doorDir = dir;
-    filmAudio.startedAt = now;
-    filmAudio.startedOffset = desiredOffset;
-    filmAudio.rate = desiredRate;
-  } else {
-    filmAudio.doorSrc.playbackRate.setTargetAtTime(desiredRate, now, 0.06);
-    filmAudio.doorGain.gain.setTargetAtTime(0.55, now, 0.06);
-    filmAudio.rate = desiredRate;
+  if (!filmAudio.doorOpen && pos >= 0.62) {
+    filmAudio.doorOpen = true;
+    if (now - filmAudio.lastDoorTrigger >= 0.5) {
+      filmAudio.lastDoorTrigger = now;
+      playDoorSound(true);
+    }
+  } else if (filmAudio.doorOpen && pos <= 0.54) {
+    filmAudio.doorOpen = false;
+    if (now - filmAudio.lastDoorTrigger >= 0.5) {
+      filmAudio.lastDoorTrigger = now;
+      playDoorSound(false);
+    }
   }
 }
 function playGiftRevealAudio(enabled: boolean) {
   const { ctx, buffer, unlocked } = filmAudio;
   if (!enabled || !unlocked || !ctx || !buffer) return;
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
-  stopDoorCue(0.08);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const g = ctx.createGain();
@@ -291,7 +244,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
   useEffect(() => {
     if (!sound) {
       updateAmbientAudio(false, 0, 2800, 0.08);
-      stopDoorCue(0.08);
     } else if (filmAudio.unlocked) {
       updateAmbientAudio(
         true,
@@ -330,7 +282,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     const onVis = () => {
       if (document.hidden) {
         updateAmbientAudio(false, 0, 2800, 0.06);
-        stopDoorCue(0.06);
       } else if (soundRef.current && filmAudio.unlocked) {
         applyState();
       }
@@ -354,8 +305,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     if ((screen === "draw" || screen === "finale") && opening) {
       updateAmbientAudio(soundRef.current, 0.12, 2000, 0.18);
       playGiftRevealAudio(soundRef.current);
-    } else if (screen !== "home") {
-      stopDoorCue(0.08);
     }
   }, [screen, opening]);
   useEffect(() => {
@@ -439,9 +388,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
             freqTarget,
             motion > 0.05 ? 0.14 : 0.45,
           );
-          syncDoorCue(true, pos, target, dt);
-        } else {
-          stopDoorCue(0.08);
+          syncDoorThreshold(true, pos);
         }
       } else if (screen === "invitation") i = 110;
       else if (screen === "lobby") i = 64;
