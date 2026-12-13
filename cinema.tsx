@@ -74,8 +74,8 @@ type FilmAudioState = {
   ctx: AudioContext | null;
   gain: GainNode | null;
   filter: BiquadFilterNode | null;
+  rawBytes: Promise<ArrayBuffer> | null;
   buffer: AudioBuffer | null;
-  loading: Promise<void> | null;
   loopSrc: AudioBufferSourceNode | null;
   unlocked: boolean;
 };
@@ -83,35 +83,49 @@ const filmAudio: FilmAudioState = {
   ctx: null,
   gain: null,
   filter: null,
+  rawBytes: null,
   buffer: null,
-  loading: null,
   loopSrc: null,
   unlocked: false,
 };
-function ensureAudioGraph() {
-  if (filmAudio.ctx || typeof window === "undefined") return;
-  const AC = window.AudioContext || (window as any).webkitAudioContext;
-  if (!AC) return;
-  const ctx: AudioContext = new AC();
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 2800;
-  filter.Q.value = 0.6;
-  const gain = ctx.createGain();
-  gain.gain.value = 0;
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  filmAudio.ctx = ctx;
-  filmAudio.filter = filter;
-  filmAudio.gain = gain;
-  filmAudio.loading = fetch(filmAudioUrl)
-    .then((r) => r.arrayBuffer())
-    .then((ab) => ctx.decodeAudioData(ab))
-    .then((buf) => {
-      filmAudio.buffer = buf;
-      startAmbientLoop();
-    })
-    .catch(() => {});
+function preloadAudioBytes() {
+  if (!filmAudio.rawBytes && typeof window !== "undefined") {
+    filmAudio.rawBytes = fetch(filmAudioUrl)
+      .then((r) => r.arrayBuffer())
+      .catch(() => new ArrayBuffer(0));
+  }
+  return filmAudio.rawBytes;
+}
+function ensureAudioGraph(onReady?: () => void) {
+  if (typeof window === "undefined") return;
+  if (!filmAudio.ctx) {
+    const AC = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AC) return;
+    const ctx: AudioContext = new AC();
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 4800;
+    filter.Q.value = 0.5;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    filmAudio.ctx = ctx;
+    filmAudio.filter = filter;
+    filmAudio.gain = gain;
+  }
+  if (!filmAudio.buffer && filmAudio.ctx) {
+    const ctx = filmAudio.ctx;
+    preloadAudioBytes()
+      ?.then((ab) => (ab.byteLength ? ctx.decodeAudioData(ab.slice(0)) : null))
+      .then((buf) => {
+        if (!buf) return;
+        filmAudio.buffer = buf;
+        startAmbientLoop();
+        onReady?.();
+      })
+      .catch(() => {});
+  }
 }
 function startAmbientLoop() {
   const { ctx, buffer, filter, loopSrc, unlocked } = filmAudio;
@@ -129,11 +143,10 @@ function updateAmbientAudio(enabled: boolean, gainTarget: number, freqTarget: nu
   const { ctx, gain, filter, unlocked } = filmAudio;
   if (!ctx || !gain || !filter) return;
   const now = ctx.currentTime;
-  if (!enabled || !unlocked || document.hidden) {
+  if (!enabled || !unlocked || document.hidden || ctx.state !== "running") {
     gain.gain.setTargetAtTime(0, now, 0.08);
     return;
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
   startAmbientLoop();
   gain.gain.setTargetAtTime(gainTarget, now, tau);
   filter.frequency.setTargetAtTime(freqTarget, now, tau);
@@ -171,39 +184,46 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     }
   }, [sound, screen]);
   useEffect(() => {
-    const unlock = () => {
-      filmAudio.unlocked = true;
-      ensureAudioGraph();
-      if (filmAudio.ctx?.state === "suspended") {
-        filmAudio.ctx.resume().catch(() => {});
-      }
-      startAmbientLoop();
-      if (soundRef.current) {
+    preloadAudioBytes();
+    const applyState = () => {
+      if (soundRef.current && filmAudio.unlocked) {
         updateAmbientAudio(
           true,
-          screen === "home" ? 0.28 : 0.18,
-          screen === "home" ? 3600 : 2600,
-          0.25,
+          screen === "home" ? 0.44 : 0.28,
+          screen === "home" ? 5600 : 3800,
+          0.22,
         );
       }
     };
+    const unlock = () => {
+      ensureAudioGraph(applyState);
+      const ctx = filmAudio.ctx;
+      if (!ctx) return;
+      const markRunning = () => {
+        if (ctx.state === "running") {
+          filmAudio.unlocked = true;
+          startAmbientLoop();
+          applyState();
+        }
+      };
+      if (ctx.state === "running") markRunning();
+      else ctx.resume().then(markRunning).catch(() => {});
+    };
     const onVis = () => {
       if (document.hidden) updateAmbientAudio(false, 0, 2800, 0.06);
-      else if (soundRef.current && filmAudio.unlocked) {
-        updateAmbientAudio(true, screen === "home" ? 0.24 : 0.18, 3000, 0.3);
-      }
+      else if (soundRef.current && filmAudio.unlocked) applyState();
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", unlock, { passive: true });
     window.addEventListener("touchstart", unlock, { passive: true });
-    window.addEventListener("wheel", unlock, { passive: true });
+    window.addEventListener("click", unlock, { passive: true });
     window.addEventListener("film-audio-unlock", unlock);
     document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       window.removeEventListener("touchstart", unlock);
-      window.removeEventListener("wheel", unlock);
+      window.removeEventListener("click", unlock);
       window.removeEventListener("film-audio-unlock", unlock);
       document.removeEventListener("visibilitychange", onVis);
     };
@@ -287,8 +307,8 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         syncTitles(pos * 110);
         if (soundRef.current && filmAudio.unlocked && !locked) {
           const motion = clamp(Math.abs(target - pos) * 14);
-          const gainTarget = 0.22 + motion * 0.42;
-          const freqTarget = 2800 + pos * 3400 + motion * 8500;
+          const gainTarget = 0.42 + motion * 0.43;
+          const freqTarget = 4800 + pos * 3600 + motion * 8500;
           updateAmbientAudio(true, gainTarget, freqTarget, motion > 0.05 ? 0.14 : 0.45);
         }
       } else if (screen === "invitation") i = 110;
