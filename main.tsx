@@ -286,13 +286,14 @@ function CountdownTimer({ date, now }) {
     </div>
   );
 }
-function GiftProgressTracker({ step, save }) {
+function GiftProgressTracker({ step, save, busy }) {
   return (
     <div className="track" role="group" aria-label="Gift progress">
       {["Purchased", "Wrapped", "Ready"].map((s, i) => (
         <button
           key={s}
           aria-label={s}
+          disabled={busy}
           aria-pressed={i < step}
           onClick={() => save(step === i + 1 ? i : i + 1)}
         >
@@ -433,7 +434,7 @@ function PlayerTools({ modal, g }) {
     </div>
   );
 }
-function SecretRevealCard({ g, act, modal, finale }) {
+function SecretRevealCard({ g, act, modal, finale, busy }) {
   return (
     <FrostedCard>
       <small className="eyebrow">
@@ -447,6 +448,7 @@ function SecretRevealCard({ g, act, modal, finale }) {
       </div>
       <Details g={g} />
       <GiftProgressTracker
+        busy={busy}
         step={g.step}
         save={(v) => act("progress", { value: v })}
       />
@@ -756,6 +758,13 @@ function App() {
   function submit(e) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
+    const noteField = e.currentTarget.elements.namedItem("value");
+    if (noteField && !String(data.value).trim()) {
+      noteField.setCustomValidity(wish ? "Write a wish before saving." : "Write a note before sending.");
+      noteField.reportValidity();
+      noteField.setCustomValidity("");
+      return;
+    }
     if (create) act("create", { ...data, invites });
     else if (join)
       act("join", {
@@ -949,6 +958,7 @@ function App() {
                   )}
                   {screen === "mission" && (
                     <SecretRevealCard
+                      busy={busy}
                       g={g}
                       act={act}
                       modal={M}
@@ -1120,14 +1130,15 @@ function App() {
                     Game name
                     <input
                       name="title"
+                      pattern={".*\\S.*"}
                       placeholder="The Christmas crew"
                       required
                       maxLength={40}
                     />
                   </label>
                   <div className="fields">
-                    <label>
-                      Gift budget
+                    <div className="budgetField">
+                      <label htmlFor="exchangeBudget">Gift budget</label>
                       <div className="money">
                         <select aria-label="Currency" name="currency">
                           {["₹", "$", "€", "£"].map((c) => (
@@ -1135,15 +1146,19 @@ function App() {
                           ))}
                         </select>
                         <input
+                          id="exchangeBudget"
                           name="amount"
                           type="number"
-                          min="1"
+                          aria-label="Gift budget"
+                          step="0.01"
+                          inputMode="decimal"
+                          min="0.01"
                           max="100000000"
                           placeholder="1000"
                           required
                         />
                       </div>
-                    </label>
+                    </div>
                     <label>
                       Exchange date
                       <input
@@ -1174,6 +1189,8 @@ function App() {
                     Your name
                     <input
                       name="name"
+                      autoComplete="given-name"
+                      pattern={".*\\S.*"}
                       required
                       maxLength={40}
                       placeholder="First name"
@@ -1188,9 +1205,11 @@ function App() {
                           {["name", "email"].map((k) => (
                             <input
                               key={k}
-                              aria-label={"Guest " + k}
+                              aria-label={"Guest " + (i + 1) + " " + k}
                               type={k === "email" ? k : "text"}
                               required
+                              maxLength={k === "name" ? 40 : 200}
+                              pattern={k === "name" ? ".*\\S.*" : undefined}
                               placeholder={k}
                               value={v[k]}
                               onChange={(e) =>
@@ -1204,7 +1223,7 @@ function App() {
                           ))}
                           <button
                             type="button"
-                            aria-label="Remove"
+                            aria-label={"Remove guest " + (i + 1)}
                             onClick={() => I(invites.filter((_, j) => j !== i))}
                           >
                             <X />

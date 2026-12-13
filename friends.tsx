@@ -120,20 +120,22 @@ export function Friends({ close, celebrate, invite }) {
             }}
             placeholder="Prem, Maya, Ravi"
             aria-label="Players"
+            aria-invalid={!!error}
+            aria-describedby={error ? "players-help players-error" : "players-help"}
           />
         </label>
-        <small>Separate names with commas or new lines.</small>
+        <small id="players-help">Separate names with commas or new lines.</small>
         <div className="fields">
           <label>
             Budget (optional)
             <input name="budget" placeholder="₹500" maxLength={24} />
           </label>
           <label>
-            Exchange date
+            Exchange date (optional)
             <input type="date" name="date" />
           </label>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <p id="players-error" role="alert">{error}</p>}
         <Action priority="primary">
           <Gift />
           Draw names

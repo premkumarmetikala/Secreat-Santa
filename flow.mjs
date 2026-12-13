@@ -49,7 +49,7 @@ try {
   await tap("Create account");
   assert.equal(await p.locator("[name=company]").inputValue(), "Office");
   await fill("title", "Snow");
-  await fill("amount", "200");
+  await fill("amount", "200.50");
   assert.equal(
     await p
       .locator(".money")
@@ -65,6 +65,11 @@ try {
   await p.screenshot({ path: "/tmp/budget.png", fullPage: true });
   for (let i = 1; i <= 3; i++)
     await p.getByLabel("Player " + i + " name").fill("Player " + i);
+  const third = p.getByLabel("Player 3 name");
+  await third.fill("  PLAYER 1 ");
+  await tap("Save exchange");
+  assert(await third.evaluate((el) => document.activeElement === el));
+  await third.fill("Player 3");
   await tap("Add player");
   await p.getByLabel("Player 4 name").waitFor();
   await tap("Remove player 4");
@@ -146,6 +151,13 @@ try {
   assert.equal(await remove.getAttribute("data-action"), "destructive");
   await tap("Cancel");
   await tap("Delete exchange");
+  await p.locator("[name=confirm]").fill("Different exchange");
+  await tap("Delete permanently");
+  assert(
+    await p
+      .locator("[name=confirm]")
+      .evaluate((el) => document.activeElement === el),
+  );
   await p.locator("[name=confirm]").fill("Snow");
   await tap("Delete permanently");
   await p.getByText("No exchanges yet.").waitFor();

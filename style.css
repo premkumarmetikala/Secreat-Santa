@@ -2958,3 +2958,11 @@ body .organizer .money :is(input, select):focus {
     column-gap: 12px;
   }
 }
+
+.fields > .budgetField {
+  min-width: 0;
+  flex: 1;
+}
+.fields > .budgetField > label {
+  width: auto;
+}

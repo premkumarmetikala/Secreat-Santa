@@ -344,8 +344,36 @@ export function Admin({ request, day, future, initial }) {
       clearInterval(t);
     };
   }, [game?.code, game?.locked, busy, confirm, mode]);
+  function validateRoster(form: HTMLFormElement) {
+    for (const key of ["name", "email"]) {
+      const seen = new Set<string>();
+      for (const field of form.querySelectorAll<HTMLInputElement>(
+        `[data-player-field="${key}"]`,
+      )) {
+        const value = field.value.trim().toLowerCase();
+        if (!value && key === "email") continue;
+        const message = !value
+          ? "Enter this player's name."
+          : seen.has(value)
+            ? `This ${key} is already used by another player.`
+            : key === "email" &&
+                !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value)
+              ? "Enter a complete email address, or leave it blank."
+              : "";
+        if (message) {
+          field.setCustomValidity(message);
+          field.reportValidity();
+          field.setCustomValidity("");
+          return false;
+        }
+        seen.add(value);
+      }
+    }
+    return true;
+  }
   function create(e) {
     e.preventDefault();
+    if (!validateRoster(e.currentTarget)) return;
     const a = Object.fromEntries(new FormData(e.currentTarget));
     task(async () => {
       const r = await post({
@@ -389,6 +417,7 @@ export function Admin({ request, day, future, initial }) {
         <b>Players · {players.length}</b>
         <button
           type="button"
+          className="addPlayer"
           disabled={busy || players.length >= 100}
           onClick={() => {
             mark(true);
@@ -414,6 +443,7 @@ export function Admin({ request, day, future, initial }) {
             <input
               aria-label={"Player " + (i + 1) + " " + k}
               key={k}
+              data-player-field={k}
               required={k === "name"}
               type={k === "name" ? "text" : "email"}
               value={x[k] || ""}
@@ -435,6 +465,15 @@ export function Admin({ request, day, future, initial }) {
             onClick={() => {
               mark(true);
               edit(players.filter((_, j) => i !== j));
+              requestAnimationFrame(() => {
+                const names = document.querySelectorAll<HTMLInputElement>(
+                  "[data-player-field=name]",
+                );
+                const next =
+                  names[Math.min(i, names.length - 1)] ??
+                  document.querySelector<HTMLButtonElement>(".addPlayer");
+                next?.focus();
+              });
             }}
           >
             <Trash2 size={16} />
@@ -521,8 +560,8 @@ export function Admin({ request, day, future, initial }) {
             className="auth"
             noValidate
             onSubmit={login}
-            onInput={() => {
-              warn("");
+            onInput={(e) => {
+              if ((e.target as HTMLInputElement).name === field) warn("");
               fail("");
             }}
           >
@@ -792,6 +831,7 @@ export function Admin({ request, day, future, initial }) {
                 Exchange name
                 <input
                   name="title"
+                  pattern={".*\\S.*"}
                   required
                   maxLength={60}
                   placeholder="Christmas crew"
@@ -801,14 +841,16 @@ export function Admin({ request, day, future, initial }) {
                 Company or group
                 <input
                   name="company"
+                  autoComplete="organization"
+                  pattern={".*\\S.*"}
                   required
                   maxLength={60}
                   defaultValue={company}
                 />
               </label>
               <div className="fields">
-                <label>
-                  Gift budget
+                <div className="budgetField">
+                  <label htmlFor="exchangeBudget">Gift budget</label>
                   <div className="money">
                     <select aria-label="Currency" name="currency">
                       {["₹", "$", "€", "£"].map((c) => (
@@ -816,17 +858,19 @@ export function Admin({ request, day, future, initial }) {
                       ))}
                     </select>
                     <input
-                      inputMode="numeric"
+                      inputMode="decimal"
+                      step="0.01"
                       aria-label="Gift budget"
                       placeholder="Amount"
+                      id="exchangeBudget"
                       name="amount"
                       type="number"
                       required
-                      min="1"
+                      min="0.01"
                       max="100000000"
                     />
                   </div>
-                </label>
+                </div>
                 <label>
                   Exchange date
                   <input
@@ -857,6 +901,17 @@ export function Admin({ request, day, future, initial }) {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    const field = e.currentTarget.elements.namedItem(
+                      "confirm",
+                    ) as HTMLInputElement;
+                    if (field.value !== game.title) {
+                      field.setCustomValidity(
+                        "Enter the exchange name exactly as shown.",
+                      );
+                      field.reportValidity();
+                      field.setCustomValidity("");
+                      return;
+                    }
                     update(
                       "erase",
                       { confirm: new FormData(e.currentTarget).get("confirm") },
@@ -896,6 +951,7 @@ export function Admin({ request, day, future, initial }) {
                   onChange={() => mark(true)}
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (!validateRoster(e.currentTarget)) return;
                     if (
                       (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
                         "value",

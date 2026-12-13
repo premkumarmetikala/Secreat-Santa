@@ -355,6 +355,9 @@ export function Journey({ offline, M, startDemo, claim, busy }) {
                     ""
                   }
                   aria-label="Secret code"
+                  spellCheck={false}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
                   autoComplete="off"
                   required
                   maxLength={64}
