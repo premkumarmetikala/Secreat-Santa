@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { chromium } from "playwright";
 let browser = await chromium.launch({
   executablePath: process.env.TEST_CHROME,
@@ -50,6 +51,13 @@ try {
     .getByRole("button", { name: "Sign in", exact: true })
     .click();
   await p.getByRole("button", { name: /Snow/ }).click();
+  const draft = p.getByRole("button", { name: "Save players" });
+  assert(await draft.isDisabled());
+  await draft.hover();
+  assert.equal(
+    await draft.evaluate((el) => getComputedStyle(el).filter),
+    "none",
+  );
   await tap("Draw names");
   await tap("Cancel");
   await tap("Draw names");
@@ -73,8 +81,11 @@ try {
   await guest.evaluate(() =>
     scrollTo(0, document.documentElement.scrollHeight),
   );
-  await click(guest, "How to play");
+  await guest.waitForTimeout(400);
+  await guest.screenshot({ path: "/tmp/returning.png" });
   await click(guest, "Saved exchanges");
+  await guest.waitForTimeout(400);
+  await guest.screenshot({ path: "/tmp/saved.png" });
   await click(guest, "Snow");
   await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();
   const second = await page(link);
@@ -85,6 +96,11 @@ try {
     .waitFor();
   await tap("Refresh status");
   await p.getByText("1 of 3 opened").waitFor();
+  await tap("Delete exchange");
+  const remove = p.getByRole("button", { name: "Delete permanently" });
+  await remove.waitFor();
+  assert.equal(await remove.getAttribute("data-action"), "destructive");
+  await tap("Cancel");
   await tap("Delete exchange");
   await p.locator("[name=confirm]").fill("Snow");
   await tap("Delete permanently");

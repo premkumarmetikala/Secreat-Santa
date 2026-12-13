@@ -68,6 +68,11 @@ try {
     await p.locator("[name=email]").waitFor();
     await p.keyboard.press("Escape");
     await tap("How to play");
+    const guide = p.getByRole("dialog");
+    await guide.getByText("Reveal your match").waitFor();
+    assert.equal(await guide.locator('[data-action="primary"]').count(), 0);
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: "/tmp/help" + width + ".png" });
     await tap("Try a sample game");
     await p.getByText("My wishlist").waitFor();
     await check("sample");

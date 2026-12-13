@@ -34,9 +34,6 @@ select {
 button {
   transition: 0.23s;
 }
-button:active {
-  scale: 0.96;
-}
 button:focus-visible,
 a:focus-visible {
   outline: 3px solid #ecaa45;
@@ -197,10 +194,6 @@ header {
   margin-bottom: 12px;
   background: #103d37e0;
 }
-.round:hover,
-.back:hover {
-  background: #ffffff32;
-}
 main,
 .page,
 .hero,
@@ -289,10 +282,6 @@ em {
   transition: all 0.25s;
   position: relative;
 }
-.btn:hover {
-  color: white;
-  filter: brightness(1.1);
-}
 .btn svg:not([class*="size-"]) {
   width: 21px;
   height: 21px;
@@ -308,16 +297,13 @@ em {
   width: 18px;
   opacity: 0.75;
 }
-.btn.glass,
-.btn.glass:hover {
+.btn.glass {
   background: #ffffff16;
   border: 1px solid #ffffff60;
   backdrop-filter: blur(18px);
 }
 .btn.demo,
-.btn.demo:hover,
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   background: none;
   color: var(--gold);
   border: none;
@@ -328,8 +314,7 @@ em {
 .btn.demo svg:not([class*="size-"]) {
   width: 15px;
 }
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   color: var(--ink);
 }
 .resume {
@@ -519,9 +504,6 @@ p {
   top: 16px;
   background: #153a300d;
 }
-.close:hover {
-  background: #123c3222;
-}
 form {
   align-items: stretch;
   gap: 15px;
@@ -618,9 +600,6 @@ select {
   width: 100%;
   filter: drop-shadow(0 10px 16px #0003);
   transition: 0.3s;
-}
-.gift:hover {
-  filter: drop-shadow(0 0 18px #ffca6455);
 }
 .tree {
   width: 200px;
@@ -907,19 +886,10 @@ header button {
   font-size: 13px;
   font-weight: 550;
 }
-.round:hover,
-.soft:hover,
-.back:hover {
-  background: #fff2;
-}
 .quick {
   font-size: 14px;
   margin-right: 18px;
   min-height: 44px;
-}
-.quick:hover,
-footer button:hover {
-  color: var(--gold);
 }
 .words {
   position: absolute;
@@ -1012,8 +982,7 @@ footer button,
 }
 .lead,
 .btn,
-.btn.gold,
-.btn:hover {
+.btn.gold {
   background: linear-gradient(115deg, #fff5df, #f4d6a3);
   color: #281908;
   border: 1px solid #ffedcc;
@@ -1024,10 +993,6 @@ footer button,
 .lead svg {
   width: 19px;
   transition: transform 0.35s;
-}
-.lead:hover,
-.btn:hover {
-  box-shadow: 0 0 30px #ffcf8155;
 }
 .soft {
   background: #140d0b78;
@@ -1123,8 +1088,7 @@ footer svg {
 .tools svg,
 .invite svg,
 .add,
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   color: var(--gold);
 }
 .timer,
@@ -1172,8 +1136,7 @@ small,
 .add {
   border-color: #fff3;
 }
-.btn.plain,
-.btn.plain:hover {
+.btn.plain {
   border: 0;
   box-shadow: none;
   background: none;
@@ -1461,9 +1424,6 @@ header nav button {
   border-radius: 40px;
   min-width: 44px;
 }
-header nav button:hover {
-  background: #ffffff14;
-}
 nav .flake {
   color: #ffdea5;
 }
@@ -1696,20 +1656,10 @@ header nav .flake {
 header nav .flake svg {
   transition: transform 0.4s;
 }
-header nav .flake:hover svg {
-  transform: rotate(30deg);
-}
 header nav .guide {
   font: 680 13px N;
   padding: 0 15px;
   background: #ffffff16;
-}
-header nav .guide:hover,
-header nav .flake:hover {
-  background: #ffffff2e;
-}
-header nav button:active {
-  transform: scale(0.96);
 }
 @supports not (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
@@ -1749,18 +1699,6 @@ header nav button:active {
   border: 1px solid #fff9;
   color: white;
   backdrop-filter: blur(14px);
-}
-.nextActions .soft:hover {
-  background: #34251ce6;
-  border-color: white;
-}
-.nextActions .lead:hover,
-.btn:not(.plain):enabled:hover {
-  filter: brightness(1.09);
-}
-.nextActions button:active,
-.btn:enabled:active {
-  transform: scale(0.97);
 }
 .nextActions button:focus-visible,
 header nav button:focus-visible {
@@ -1856,7 +1794,6 @@ header nav button:focus-visible {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .experience nav .flake:hover svg,
   .experience nav .flake:focus-visible svg {
     animation: snow-spin 1.1s linear infinite;
   }
@@ -2040,9 +1977,6 @@ html:has(.experience.home) {
   min-height: 44px;
   transition: transform 0.16s ease-out;
 }
-.organizer .auth button:active {
-  transform: scale(0.97);
-}
 .organizer .auth input {
   font-size: 16px;
 }
@@ -2076,9 +2010,6 @@ html:has(.experience.home) {
   flex-wrap: wrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  .organizer .auth button:active {
-    transform: none;
-  }
 }
 
 .sheet.teamSheet {
@@ -2277,9 +2208,6 @@ html:has(.experience.home) {
     background 0.18s,
     transform 0.18s;
 }
-.account .methods button:hover {
-  background: #fff2;
-}
 .account .divider {
   font-size: 12px;
   color: #c1b9b1;
@@ -2325,9 +2253,6 @@ html:has(.experience.home) {
   color: #281c12;
   font: 750 15px N;
 }
-.teamSheet .account .auth .btn:hover {
-  background: #ffeac7;
-}
 .account .switchAuth {
   margin-top: 18px;
   padding-top: 9px;
@@ -2336,10 +2261,6 @@ html:has(.experience.home) {
 }
 .account .switchAuth button {
   min-height: 44px;
-}
-.account .switchAuth button:hover,
-.account .forgot:hover {
-  text-decoration: underline;
 }
 .account .inbox {
   margin-top: 12px;
@@ -2419,9 +2340,6 @@ body
   margin: -5px 0 -6px;
   gap: 3px;
 }
-.organizer .teamBack:hover {
-  color: white;
-}
 .organizer:not(.account) :is(small, .summaryLine) {
   color: var(--muted);
   font: 500 14px/1.45 N;
@@ -2448,13 +2366,7 @@ body
   width: 44px;
   color: var(--muted);
 }
-.organizer .playerInputs button:hover {
-  color: #ffb7ac;
-  background: #ff9f9612;
-  border-radius: 12px;
-}
-.btn.supporting,
-.btn.supporting:hover {
+.btn.supporting {
   background: transparent;
   color: var(--tint);
   border: 1px solid #ffe2b244;
@@ -2464,8 +2376,7 @@ body
   opacity: 0.72;
   color: var(--muted);
 }
-.btn.erase,
-.btn.erase:hover {
+.btn.erase {
   background: #a82d3c;
   color: white;
   box-shadow: none;
@@ -2578,8 +2489,7 @@ body
   }
 }
 
-button.utilityAction,
-button.utilityAction:hover {
+button.utilityAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2594,7 +2504,6 @@ button.utilityAction:hover {
   text-underline-offset: 4px;
   white-space: nowrap;
 }
-button.utilityAction:hover,
 button.utilityAction:focus-visible {
   text-decoration: underline;
 }
@@ -2617,9 +2526,6 @@ header nav .music {
   width: 44px;
   background: none;
   border: 0;
-}
-header nav .guide:hover {
-  text-decoration: none;
 }
 .nextActions button.instructions {
   display: flex;
@@ -2729,4 +2635,231 @@ header nav .guide:hover {
     #ffffff08 23px 70px
   );
   border-radius: 14px;
+}
+/* Shared control states. Hover never changes size or position. */
+:root {
+  --wash: rgb(255 238 208 / 0.1);
+  --edge: rgb(255 220 160 / 0.52);
+  --danger: #ffb2aa;
+}
+body button {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    filter 0.16s ease;
+}
+body button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+  filter: none;
+}
+body :is(button, a, input:not(.claim input), textarea, select):focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+body button:enabled:active {
+  filter: brightness(0.84);
+}
+body button[data-action]:enabled:active {
+  filter: brightness(0.84);
+}
+body :is(button, input, textarea, select) {
+  -webkit-tap-highlight-color: transparent;
+}
+body :is(input, textarea, select):user-invalid,
+.organizer .feedback[role="alert"] {
+  border-color: var(--danger);
+}
+.organizer .feedback[role="alert"] {
+  color: #ffd1cc;
+  background: #502326;
+  border: 1px solid #ffaaa245;
+}
+.sheet .close {
+  width: 44px;
+  height: 44px;
+  top: 15px;
+  right: 15px;
+}
+.sheet h2 {
+  line-height: 1.12;
+  margin-bottom: 22px;
+}
+.sheet .btn + .btn,
+.card > .btn + .btn {
+  margin-top: 12px;
+}
+.giftUtilities {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.giftUtilities .instructions,
+button.utilityAction,
+.adminReturn,
+.tools button,
+.organizer button:not(.btn, .entry, .dangerLink),
+.track button {
+  border-radius: 12px;
+}
+.giftUtilities button.instructions {
+  padding: 0 8px;
+}
+.guideSteps {
+  display: grid;
+  gap: 20px;
+}
+.guideSteps section {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 13px;
+  align-items: start;
+}
+.guideSteps svg,
+.exchangeRow svg {
+  width: 20px;
+  height: 20px;
+  color: var(--tint);
+  margin-top: 2px;
+}
+.guideSteps h3 {
+  font: 700 16px/1.4 N;
+  color: #fff6e6;
+  letter-spacing: 0;
+}
+.sheet .guideSteps p,
+.sheet .hostHint {
+  margin: 4px 0 0;
+  font: 500 14px/1.55 N;
+  color: var(--muted);
+}
+.sheet .hostHint {
+  border-top: 1px solid var(--hairline);
+  padding-top: 16px;
+  margin-top: 20px;
+}
+.sheet strong {
+  color: #fff1da;
+  font-weight: 660;
+}
+.guideFooter {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 -8px;
+}
+.guideFooter .utilityAction {
+  gap: 8px;
+  color: var(--tint);
+  font: 650 14px N;
+}
+.exchangeList {
+  display: grid;
+  gap: 12px;
+}
+.exchangeRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff09;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  min-height: 56px;
+  padding: 12px 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.exchangeRow svg:last-child {
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  body button:enabled:hover {
+    filter: brightness(1.13);
+  }
+  body button[data-action="primary"]:enabled:hover {
+    filter: brightness(1.06);
+  }
+  body button[data-action="secondary"]:enabled:hover,
+  .organizer button.entry:enabled:hover,
+  .exchangeRow:enabled:hover {
+    border-color: var(--edge);
+    background-color: var(--wash);
+  }
+  body button[data-action="destructive"]:enabled:hover {
+    background: #bd3548;
+  }
+  body
+    :is(
+      nav button,
+      .utilityAction,
+      .instructions,
+      .adminReturn,
+      .tools button,
+      .close,
+      .track button,
+      .organizer button:not(.btn, .entry, .dangerLink),
+      .invite button,
+      .back
+    ):enabled:hover {
+    background-color: var(--wash);
+    color: #fff7e8;
+  }
+  body .organizer :is(.dangerLink, .playerInputs button):enabled:hover {
+    color: var(--danger);
+    background-color: #ff887416;
+  }
+  body .track button:enabled:hover b,
+  .claim:hover:not(:focus-within),
+  body
+    :is(input:not(.claim input), textarea, select):enabled:hover:not(
+      :focus,
+      :user-invalid
+    ) {
+    border-color: var(--edge);
+  }
+  body button.present:enabled:hover .tapHand {
+    background: #551b0fb0;
+  }
+  body button:enabled:hover:active,
+  body button[data-action]:enabled:hover:active {
+    filter: brightness(0.84);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .experience nav .flake:hover svg {
+    animation: snow-spin 0.8s linear infinite;
+  }
+}
+@media (max-width: 380px) {
+  .guideSteps {
+    gap: 15px;
+  }
+  .guideSteps section {
+    gap: 8px;
+  }
+  .giftUtilities {
+    gap: 0;
+  }
+  .giftUtilities button.instructions {
+    padding: 0 6px;
+  }
+}
+.teamSheet .auth input[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+.teamSheet .auth #account-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  body button:focus-visible,
+  body input:focus-visible,
+  .claim:focus-within {
+    outline: 2px solid Highlight;
+  }
 }

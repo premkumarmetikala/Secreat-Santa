@@ -35,7 +35,13 @@ export function Admin({ request, day, future, initial }) {
     [visible, reveal] = state(false),
     [kind, sentFor] = state(""),
     [seconds, count] = state(0),
-    [invalid, warn] = state("");
+    [invalid, warn] = state(""),
+    [field, flag] = state("");
+  function validationProps(name: string) {
+    return field === name && invalid
+      ? { "aria-invalid": true, "aria-describedby": "account-error" }
+      : {};
+  }
   useEffect(() => {
     if (seconds <= 0) return;
     const timer = setTimeout(() => count(seconds - 1), 1000);
@@ -215,12 +221,19 @@ export function Admin({ request, day, future, initial }) {
     const password = String(new FormData(form).get("password") || "");
     const email = address.trim();
     const signup = mode === "signup";
-    if (signup && !fullName.trim()) return warn("Enter your full name.");
+    function reject(name: string, reason: string) {
+      flag(name);
+      warn(reason);
+      form.elements.namedItem(name)?.focus();
+    }
+    if (signup && !fullName.trim())
+      return reject("fullName", "Enter your full name.");
     if (mode !== "reset" && (!email || !form.elements.email.validity.valid))
-      return warn("Enter a valid email address.");
+      return reject("email", "Enter a valid email address.");
     if ((signup || mode === "reset") && password.length < 8)
-      return warn("Use at least 8 characters for your password.");
-    if (mode === "signin" && !password) return warn("Enter your password.");
+      return reject("password", "Use at least 8 characters for your password.");
+    if (mode === "signin" && !password)
+      return reject("password", "Enter your password.");
     warn("");
     await task(async () => {
       if (local.current) {
@@ -562,6 +575,7 @@ export function Admin({ request, day, future, initial }) {
                 Full name
                 <input
                   name="fullName"
+                  {...validationProps("fullName")}
                   autoComplete="name"
                   placeholder="Your name"
                   maxLength={60}
@@ -577,6 +591,7 @@ export function Admin({ request, day, future, initial }) {
                 <input
                   type="email"
                   name="email"
+                  {...validationProps("email")}
                   autoComplete="email"
                   placeholder="you@company.com"
                   value={address}
@@ -610,6 +625,7 @@ export function Admin({ request, day, future, initial }) {
                   <input
                     id="teamPassword"
                     name="password"
+                    {...validationProps("password")}
                     type={visible ? "text" : "password"}
                     placeholder={
                       mode === "signin"
@@ -631,7 +647,11 @@ export function Admin({ request, day, future, initial }) {
                 </div>
               </div>
             )}
-            {invalid && <small role="alert">{invalid}</small>}
+            {invalid && (
+              <small id="account-error" role="alert">
+                {invalid}
+              </small>
+            )}
             <Action priority="primary" disabled={busy}>
               {busy
                 ? "Please wait…"
@@ -1024,7 +1044,7 @@ export function Admin({ request, day, future, initial }) {
         </>
       )}
       {(error || note || busy) && (
-        <div role="status" className="feedback">
+        <div role={error ? "alert" : "status"} className="feedback">
           {error || note || "Working…"}
         </div>
       )}

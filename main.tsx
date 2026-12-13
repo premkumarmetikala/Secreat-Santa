@@ -852,7 +852,10 @@ function App() {
               transition={{ duration: reduced ? 0 : 0.18 }}
             >
               {screen === "home" ? (
-                <Journey {...{ offline, M, startDemo, claim, busy }} />
+                <Journey
+                  hasSaved={saved.length > 0}
+                  {...{ offline, M, startDemo, claim, busy }}
+                />
               ) : (
                 <>
                   <button
@@ -1009,20 +1012,23 @@ function App() {
       )}
       {modal && modal !== "Sign in" && (
         <FestiveModal title={modal} close={() => M("")}>
-          {modal === "Saved match" ? (
+          {modal === "Saved exchanges" ? (
             <>
-              <p>Your match stays the same. Open it somewhere private.</p>
-              {saved.map((code) => (
-                <Action
-                  priority="secondary"
-                  key={code}
-                  disabled={busy}
-                  onClick={() => act("read", { code })}
-                >
-                  <Eye />
-                  {recent[code] || "View saved match"}
-                </Action>
-              ))}
+              <p>Open your exchange in private. Your match stays the same.</p>
+              <div className="exchangeList">
+                {saved.map((code) => (
+                  <button
+                    className="exchangeRow"
+                    key={code}
+                    disabled={busy}
+                    onClick={() => act("read", { code })}
+                  >
+                    <Gift />
+                    <span>{recent[code] || "View saved match"}</span>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
             </>
           ) : modal === "Play with friends" ? (
             <Friends
@@ -1032,49 +1038,56 @@ function App() {
             />
           ) : modal === "How to play" ? (
             <>
-              <p>
-                <b>Organizing?</b>
-                <br />
-                Choose Admin Login in the top navigation, add at least three
-                players and lock the draw. Share each private link with its
-                owner.
-              </p>
-              <p>
-                <b>Playing?</b>
-                <br />
-                Enter your code or open your link and tap Open my gift. Your
-                match is final. Reopen it here under Saved exchanges.
-              </p>
-              <p>
-                <b>Keep it secret.</b>
-                <br />
-                Add wishes, exchange anonymous notes and track your gift.
-              </p>
-              {screen === "home" ? (
-                <>
-                  <Action
-                    priority="primary"
-                    onClick={() => {
-                      M("");
-                      startDemo();
-                    }}
-                  >
-                    Try a sample game
-                  </Action>
-                  {!!saved.length && (
-                    <Action
-                      priority="secondary"
-                      onClick={() => M("Saved match")}
-                    >
-                      Saved exchanges
-                    </Action>
-                  )}
-                </>
-              ) : (
-                <Action priority="primary" onClick={() => M("")}>
-                  Got it
-                </Action>
+              <div className="guideSteps">
+                <section>
+                  <Ticket />
+                  <div>
+                    <h3>Open your invitation</h3>
+                    <p>
+                      Follow your private link or enter your code, then choose{" "}
+                      <strong>Open my gift</strong>.
+                    </p>
+                  </div>
+                </section>
+                <section>
+                  <Gift />
+                  <div>
+                    <h3>Reveal your match</h3>
+                    <p>
+                      Tap the gift to see who you’re shopping for. Keep their
+                      name a secret.
+                    </p>
+                  </div>
+                </section>
+                <section>
+                  <Heart />
+                  <div>
+                    <h3>Plan your gift</h3>
+                    <p>
+                      Check their wishlist, send a secret note and track your
+                      gift.
+                    </p>
+                  </div>
+                </section>
+              </div>
+              {!offline && (
+                <p className="hostHint">
+                  Hosting an exchange? Choose <strong>Admin Login</strong> to
+                  invite your group.
+                </p>
               )}
+              <div className="guideFooter">
+                <Action
+                  priority="utility"
+                  onClick={() => {
+                    M("");
+                    startDemo();
+                  }}
+                >
+                  <Play size={16} />
+                  Try a sample game
+                </Action>
+              </div>
             </>
           ) : modal === "Inbox" ? (
             g.messages.length ? (
