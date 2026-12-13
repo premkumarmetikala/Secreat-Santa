@@ -116,26 +116,16 @@ try {
   );
   const link = url + "/#invite=" + code;
   const guest = await page(link);
+  assert.equal(await guest.locator("nav,.journey").count(), 0);
+  assert(await guest.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await click(guest, "Open my gift");
   await click(guest, "Reveal your recipient");
   await guest.waitForSelector(".track");
   await guest.getByRole("button", { name: "Purchased" }).click();
   await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();
   await guest.reload();
-  await guest.evaluate(() =>
-    scrollTo(0, document.documentElement.scrollHeight),
-  );
-  await guest.waitForTimeout(400);
-  await guest.screenshot({ path: "/tmp/returning.png" });
-  assert.equal(
-    await guest.locator(".journey").getByText("Saved exchanges").count(),
-    0,
-  );
-  await click(guest, "How to play");
-  await click(guest, "Saved exchanges");
-  await guest.waitForTimeout(400);
-  await guest.screenshot({ path: "/tmp/saved.png" });
-  await click(guest, "Snow");
+  await click(guest, "Open my gift");
+  assert.equal(await guest.locator("nav,.journey").count(), 0);
   await guest.locator("[aria-label=Purchased][aria-pressed=true]").waitFor();
   const second = await page(link);
   await click(second, "Open my gift");

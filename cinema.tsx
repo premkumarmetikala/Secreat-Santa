@@ -142,7 +142,8 @@ export function Film({ screen, opening }) {
         i = Math.round(pos * 110);
         // Never make input visibility or the captions wait on image decoding.
         if (i !== last) syncTitles(i);
-      } else if (screen === "lobby") i = 64;
+      } else if (screen === "invitation") i = 110;
+      else if (screen === "lobby") i = 64;
       else if (screen === "draw" || screen === "finale") {
         i = opening
           ? Math.min(191, 144 + Math.floor((t - start) * 0.016))

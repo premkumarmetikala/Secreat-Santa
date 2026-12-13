@@ -516,8 +516,9 @@ function AdminPage({ close }) {
   );
 }
 function App() {
+  const [fromInvitation, setFromInvitation] = state(!offline && (params.has("invite") || !!invite));
   const [g, set] = state<Game>(null),
-    [screen, go] = state("home"),
+    [screen, go] = state(fromInvitation ? "invitation" : "home"),
     [modal, M] = state(
       invite
         ? offline
@@ -572,6 +573,7 @@ function App() {
     }
   }
   function home() {
+    setFromInvitation(false);
     P(-1);
     seq.current++;
     set(null);
@@ -612,13 +614,6 @@ function App() {
     }, 5000);
     return () => clearInterval(t);
   }, [g?.code, busy]);
-  useEffect(() => {
-    if (!offline && params.has("invite")) {
-      const link = () => scrollTo(0, document.documentElement.scrollHeight);
-      const frame = requestAnimationFrame(link);
-      return () => cancelAnimationFrame(frame);
-    }
-  }, []);
   async function claim(ticket: string) {
     if (busy) return;
     if (!/^[a-f0-9]{20}$/i.test(ticket.replace(/[\s-]/g, ""))) {
@@ -643,13 +638,12 @@ function App() {
 
       localStorage.santaLast = result.code;
       remember(result.code);
-      history.replaceState(null, "", location.pathname);
       const next = await api({ op: "read", code: result.code });
       if (seq.current !== n) return;
       saveTitle(next.code, next.title);
       set(next);
       M("");
-      go("draw");
+      go(result.reopened ? "mission" : "draw");
     } catch (e) {
       if (n === seq.current) notify(e.message);
     } finally {
@@ -815,7 +809,7 @@ function App() {
       }
     >
       <Film screen={screen} opening={selected >= 0} />
-      {modal !== "Sign in" && (
+      {modal !== "Sign in" && !fromInvitation && (
         <Pill
           M={(v) => {
             previousY.current = scrollY;
@@ -856,7 +850,14 @@ function App() {
               }}
               transition={{ duration: reduced ? 0 : 0.18 }}
             >
-              {screen === "home" ? (
+              {screen === "invitation" ? (
+                <div className="privateEntry">
+                  <h1>Your gift awaits.</h1>
+                  <Action priority="primary" disabled={busy} onClick={() => invite ? M("Join an exchange") : claim(params.get("invite") || "")}>
+                    {busy ? "Opening…" : invite ? "Join exchange" : "Open my gift"}
+                  </Action>
+                </div>
+              ) : screen === "home" ? (
                 <Journey {...{ offline, M, startDemo, claim, busy }} />
               ) : (
                 <>

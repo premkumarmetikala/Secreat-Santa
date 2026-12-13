@@ -202,12 +202,8 @@ export async function managed(a, id, cloud, db, user) {
     code = row.code;
     const p = g.players.find((p) => p.signature === signature);
     requireThat(g.owner && g.draw && p, "This exchange isn’t ready.");
-    requireThat(
-      !p.id,
-      p.id === id
-        ? "You already drew a name. Open your saved match instead."
-        : "This invitation has already been used. Return on the original browser.",
-    );
+    if (p.id === id) return { code, reopened: true };
+    requireThat(!p.id, "This invitation has already been used. Return on the original browser.");
     requireThat(
       !g.players.some((x) => x.id === id),
       "You already drew a name for this exchange. Each player needs their own browser.",
