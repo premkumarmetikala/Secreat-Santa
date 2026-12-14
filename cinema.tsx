@@ -57,6 +57,8 @@ export function Swash({ ch }: { ch: SwashLetter }) {
 import film from "./film.bin?raw";
 // @ts-ignore Vite embeds the synced video audio track for offline playback.
 import filmAudioUrl from "./film-audio.mp3";
+// @ts-ignore Vite embeds the uploaded bells audio track for offline playback.
+import bellsAudioUrl from "./bells-audio.mp3";
 const frames: string[] = film.trim().split("\n");
 // A cold connection can still show the nearest available scene. Do not
 // cross the closed-box boundary on the home screen.
@@ -75,7 +77,9 @@ type FilmAudioState = {
   gain: GainNode | null;
   filter: BiquadFilterNode | null;
   rawBytes: Promise<ArrayBuffer> | null;
+  rawBellsBytes: Promise<ArrayBuffer> | null;
   buffer: AudioBuffer | null;
+  bellsBuffer: AudioBuffer | null;
   loopSrc: AudioBufferSourceNode | null;
   doorSrc: AudioBufferSourceNode | null;
   doorGain: GainNode | null;
@@ -87,7 +91,9 @@ const filmAudio: FilmAudioState = {
   gain: null,
   filter: null,
   rawBytes: null,
+  rawBellsBytes: null,
   buffer: null,
+  bellsBuffer: null,
   loopSrc: null,
   doorSrc: null,
   doorGain: null,
@@ -100,7 +106,11 @@ function preloadAudioBytes() {
       .then((r) => r.arrayBuffer())
       .catch(() => new ArrayBuffer(0));
   }
-  return filmAudio.rawBytes;
+  if (!filmAudio.rawBellsBytes && typeof window !== "undefined") {
+    filmAudio.rawBellsBytes = fetch(bellsAudioUrl)
+      .then((r) => r.arrayBuffer())
+      .catch(() => new ArrayBuffer(0));
+  }
 }
 function unlockMobileAudio(ctx: AudioContext) {
   try {
@@ -132,30 +142,39 @@ function ensureAudioGraph(onReady?: () => void) {
     filmAudio.filter = filter;
     filmAudio.gain = gain;
   }
-  if (!filmAudio.buffer && filmAudio.ctx) {
+  if ((!filmAudio.buffer || !filmAudio.bellsBuffer) && filmAudio.ctx) {
     const ctx = filmAudio.ctx;
-    preloadAudioBytes()
-      ?.then((ab) => (ab.byteLength ? ctx.decodeAudioData(ab.slice(0)) : null))
-      .then((buf) => {
-        if (!buf) return;
-        filmAudio.buffer = buf;
-        startAmbientLoop();
-        onReady?.();
-      })
-      .catch(() => {});
+    preloadAudioBytes();
+    if (!filmAudio.buffer) {
+      filmAudio.rawBytes
+        ?.then((ab) => (ab.byteLength ? ctx.decodeAudioData(ab.slice(0)) : null))
+        .then((buf) => {
+          if (!buf) return;
+          filmAudio.buffer = buf;
+        })
+        .catch(() => {});
+    }
+    if (!filmAudio.bellsBuffer) {
+      filmAudio.rawBellsBytes
+        ?.then((ab) => (ab.byteLength ? ctx.decodeAudioData(ab.slice(0)) : null))
+        .then((buf) => {
+          if (!buf) return;
+          filmAudio.bellsBuffer = buf;
+          startAmbientLoop();
+          onReady?.();
+        })
+        .catch(() => {});
+    }
   }
 }
 function startAmbientLoop() {
-  const { ctx, buffer, filter, loopSrc, unlocked } = filmAudio;
-  if (!ctx || !buffer || !filter || loopSrc || !unlocked) return;
+  const { ctx, bellsBuffer, filter, loopSrc, unlocked } = filmAudio;
+  if (!ctx || !bellsBuffer || !filter || loopSrc || !unlocked) return;
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  src.buffer = bellsBuffer;
   src.loop = true;
-  // Loop the forest bells segment continuously at a constant level.
-  src.loopStart = 0.25;
-  src.loopEnd = Math.min(3.1, Math.max(1.5, buffer.duration - 8.5));
   src.connect(filter);
-  src.start(0, src.loopStart);
+  src.start(0);
   filmAudio.loopSrc = src;
 }
 function updateAmbientAudio(
