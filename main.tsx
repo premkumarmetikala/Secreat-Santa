@@ -459,12 +459,9 @@ function PlayerTools({ modal, g }) {
     </div>
   );
 }
-function SecretRevealCard({ g, act, modal, finale, busy }) {
+function SecretRevealCard({ g, modal }) {
   return (
     <FrostedCard>
-      <small className="eyebrow">
-        <Lock size={14} /> {g.title}
-      </small>
       <p>You’re gifting to</p>
       <h2>{g.recipient.name}</h2>
       <div className="paper">
@@ -472,16 +469,10 @@ function SecretRevealCard({ g, act, modal, finale, busy }) {
         <p>{g.recipient.wish || "No wishes yet. A surprise works too!"}</p>
       </div>
       <Details g={g} />
-      <GiftProgressTracker
-        busy={busy}
-        step={g.step}
-        save={(v) => act("progress", { value: v })}
-      />
       <Action priority="secondary" onClick={() => modal("Send a secret note")}>
         <Mail /> Send a secret note
       </Action>
       <PlayerTools modal={modal} g={g} />
-      {finale}
     </FrostedCard>
   );
 }
@@ -948,29 +939,13 @@ function App() {
                 />
               ) : (
                 <>
-                  {(screen === "lobby" || screen === "mission") && (
+                  {screen === "lobby" && (
                     <button
                       className="back"
-                      onClick={() => {
-                        if (screen === "lobby") home();
-                        else {
-                          seq.current++;
-                          P(-1);
-                          go("lobby");
-                        }
-                      }}
+                      onClick={() => home()}
                     >
-                      {screen === "mission" ? (
-                        <>
-                          <EyeOff size={16} />
-                          Hide recipient
-                        </>
-                      ) : (
-                        <>
-                          <ArrowLeft size={16} />
-                          Home
-                        </>
-                      )}
+                      <ArrowLeft size={16} />
+                      Home
                     </button>
                   )}
                   {screen === "lobby" && (
@@ -1052,11 +1027,8 @@ function App() {
                   )}
                 {screen === "mission" && (
                   <SecretRevealCard
-                    busy={busy}
                     g={g}
-                    act={act}
                     modal={M}
-                    finale={finale}
                   />
                 )}
                 {["draw", "finale", "end"].includes(screen) && (

@@ -3308,3 +3308,43 @@ body .organizer .money :is(input, select):focus {
     border-radius: 16px;
   }
 }
+.mission .card {
+  width: min(92vw, 390px);
+  padding: 20px 20px 18px;
+  border-radius: 22px;
+}
+.mission .card h2 {
+  font-size: clamp(28px, 4.2vw, 34px);
+  margin: 2px 0 12px;
+}
+.mission .card .paper {
+  padding: 11px 14px;
+  margin: 0 0 12px;
+}
+.mission .card .details {
+  margin: 10px 0 14px;
+}
+.mission .card .tools {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.adminManageRow {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.adminSecondaryAction {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #fff3;
+  background: #ffffff0d;
+  color: #fff5e5;
+  font-size: 13px;
+  font-weight: 550;
+}

@@ -14,6 +14,8 @@ import {
   ChevronLeft,
   Lock,
   Check,
+  Pencil,
+  RotateCcw,
 } from "lucide-react";
 function messageFor(error) {
   if (error.code === "over_email_send_rate_limit" || error.status === 429)
@@ -66,6 +68,7 @@ export function Admin({ request, day, future, initial }) {
     [games, list] = state<any[]>([]),
     [game, view] = state<any>(),
     [players, edit] = state<any[]>([]),
+    [titleEdit, setTitleEdit] = state(""),
     [company, org] = state(""),
     [confirm, ask] = state(""),
     [lan, network] = state(""),
@@ -323,6 +326,7 @@ export function Admin({ request, day, future, initial }) {
     mark(false);
     view(g);
     edit(g.players);
+    setTitleEdit(g.title || "");
     ask("");
     set("manage");
   }
@@ -940,11 +944,77 @@ export function Admin({ request, day, future, initial }) {
                   <Action
                     priority="primary"
                     disabled={busy}
-                    onClick={() => update("launch", { players, rev: game.rev })}
+                    onClick={() => update("launch", { players, title: titleEdit, rev: game.rev })}
                   >
                     Lock and draw
                   </Action>
                   <button onClick={() => ask("")}>Cancel</button>
+                </>
+              ) : confirm === "edit" ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!validateRoster(e.currentTarget)) return;
+                    update(
+                      "edit",
+                      { title: titleEdit, players, rev: game.rev },
+                      "Game updated.",
+                    );
+                  }}
+                >
+                  <label>
+                    Game name
+                    <input
+                      value={titleEdit}
+                      onChange={(e) => setTitleEdit(e.target.value)}
+                      pattern={".*\\S.*"}
+                      maxLength={60}
+                      required
+                    />
+                  </label>
+                  {players.map((p, i) => (
+                    <div className="row playerRow" key={i}>
+                      <input
+                        placeholder={`Player ${i + 1}`}
+                        value={p.name}
+                        maxLength={60}
+                        pattern={".*\\S.*"}
+                        required
+                        onChange={(e) =>
+                          edit(
+                            players.map((x, j) =>
+                              i === j ? { ...x, name: e.target.value } : x,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  ))}
+                  <Action priority="primary" disabled={busy}>
+                    Save changes
+                  </Action>
+                  <button type="button" onClick={() => ask("")}>
+                    Cancel
+                  </button>
+                </form>
+              ) : confirm === "reset" ? (
+                <>
+                  <p>
+                    Resetting clears all drawn matches and invite links so you
+                    can add, remove, or edit players. Reset now?
+                  </p>
+                  <Action
+                    priority="destructive"
+                    disabled={busy}
+                    onClick={() =>
+                      update("reset", { rev: game.rev }, "Game reset.")
+                    }
+                  >
+                    Confirm reset
+                  </Action>
+                  <button type="button" onClick={() => ask("")}>
+                    Cancel
+                  </button>
                 </>
               ) : !game.locked ? (
                 <form
@@ -961,18 +1031,31 @@ export function Admin({ request, day, future, initial }) {
                     else
                       update(
                         "roster",
-                        { players, rev: game.rev },
-                        "Players saved",
+                        { players, title: titleEdit, rev: game.rev },
+                        "Game saved",
                       );
                   }}
                 >
+                  <label>
+                    Game name
+                    <input
+                      value={titleEdit}
+                      onChange={(e) => {
+                        setTitleEdit(e.target.value);
+                        mark(true);
+                      }}
+                      pattern={".*\\S.*"}
+                      maxLength={60}
+                      required
+                    />
+                  </label>
                   {roster}
                   <Action
                     priority="secondary"
                     className="saveDraft"
                     disabled={busy || !dirty}
                   >
-                    Save players
+                    Save changes
                   </Action>
                   <Action
                     value="lock"
@@ -1121,6 +1204,43 @@ export function Admin({ request, day, future, initial }) {
                     </div>
                   ))}
                 </>
+              )}
+              {!confirm && game.locked && (
+                <div className="row adminManageRow">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="adminSecondaryAction"
+                    onClick={() => {
+                      setTitleEdit(game.title || "");
+                      edit(
+                        game.players.map((p) => ({
+                          name: p.name,
+                          email: p.email || "",
+                        })),
+                      );
+                      ask("edit");
+                      fail("");
+                      tell("");
+                    }}
+                  >
+                    <Pencil size={15} />
+                    Edit game
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="adminSecondaryAction"
+                    onClick={() => {
+                      ask("reset");
+                      fail("");
+                      tell("");
+                    }}
+                  >
+                    <RotateCcw size={15} />
+                    Reset game
+                  </button>
+                </div>
               )}
               {!confirm && (
                 <button

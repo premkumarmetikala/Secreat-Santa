@@ -6,6 +6,8 @@ const ops = new Set([
   "list",
   "organize",
   "roster",
+  "edit",
+  "reset",
   "launch",
   "rotate",
   "mail",
@@ -261,6 +263,7 @@ export async function managed(a, id, cloud, db, user) {
       "Names have already been drawn. The roster is locked.",
     );
     requireThat(a.rev === row.rev, changed);
+    if (a.title !== undefined) g.title = name(a.title);
     g.players = roster(a.players);
     if (op === "launch") {
       const order = g.players.map((_, i) => i);
@@ -276,6 +279,33 @@ export async function managed(a, id, cloud, db, user) {
         Object.assign(g.players[i], { ticket: key, signature: hash(key) });
       });
     }
+  }
+  if (op === "edit") {
+    requireThat(a.rev === row.rev, changed);
+    if (a.title !== undefined) g.title = name(a.title);
+    if (!g.draw && Array.isArray(a.players)) {
+      g.players = roster(a.players);
+    } else if (
+      g.draw &&
+      Array.isArray(a.players) &&
+      a.players.length === g.players.length
+    ) {
+      const next = roster(a.players);
+      g.players.forEach((p, i) => {
+        p.name = next[i].name;
+        if (next[i].email) p.email = next[i].email;
+        else delete p.email;
+      });
+    }
+  }
+  if (op === "reset") {
+    requireThat(a.rev === row.rev, changed);
+    delete g.draw;
+    delete g.messages;
+    g.players = g.players.map(({ name: n, email }) => ({
+      name: n,
+      ...(email ? { email } : {}),
+    }));
   }
   if (op === "rotate" || op === "mail") {
     const p = g.players[a.index];
