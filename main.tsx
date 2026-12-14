@@ -549,6 +549,29 @@ function App() {
     reduced = useReducedMotion(),
     demo = g?.code === "DEMO";
   const toastScreen = useRef(screen);
+  useEffect(() => {
+    if (reduced) return;
+    let last = 0;
+    const onMove = (event: MouseEvent) => {
+      const now = performance.now();
+      if (now - last < 22) return;
+      last = now;
+      const snowflake = document.createElement("div");
+      snowflake.className = "cursorSnowflake";
+      snowflake.style.left = `${event.clientX}px`;
+      snowflake.style.top = `${event.clientY}px`;
+      const size = Math.random() * 8 + 2;
+      snowflake.style.width = `${size}px`;
+      snowflake.style.height = `${size}px`;
+      snowflake.style.animationDuration = `${Math.random() * 3 + 2}s`;
+      document.body.appendChild(snowflake);
+      setTimeout(() => {
+        snowflake.remove();
+      }, 3000);
+    };
+    document.addEventListener("mousemove", onMove, { passive: true });
+    return () => document.removeEventListener("mousemove", onMove);
+  }, [reduced]);
   function notify(s) {
     toastScreen.current = screen;
     T(s);
