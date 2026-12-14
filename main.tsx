@@ -1165,8 +1165,10 @@ function App() {
               </div>
               {!offline && (
                 <p className="hostHint">
-                  Hosting an exchange? Choose <strong>Admin access</strong> to
-                  invite your group.
+                  Hosting a <strong>Secret Santa game 2026</strong> or{" "}
+                  <strong>Secret Santa for office teams</strong>? Choose{" "}
+                  <strong>Admin access</strong> to use the online Secret Santa
+                  generator.
                 </p>
               )}
               <div className="guideFooter">

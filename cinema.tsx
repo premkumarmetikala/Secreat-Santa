@@ -53,24 +53,29 @@ export function Swash({ ch }: { ch: SwashLetter }) {
   const cap = ch.toUpperCase() as SwashLetter;
   return <span className={"swash swash" + cap}>{cap}</span>;
 }
-// @ts-ignore Vite embeds the WebP sequence for offline playback.
-import film from "./film.bin?raw";
 // @ts-ignore Vite embeds the synced video audio track for offline playback.
 import filmAudioUrl from "./film-audio.mp3";
 // @ts-ignore Vite embeds the uploaded bells audio track for offline playback.
 import bellsAudioUrl from "./bells-audio.mp3";
-const frames: string[] = film.trim().split("\n");
-// A cold connection can still show the nearest available scene. Do not
-// cross the closed-box boundary on the home screen.
-const previews = frames.map((_, i) => {
-  if (frames[i]) return i;
-  for (let distance = 1; distance < frames.length; distance++) {
-    if (frames[i - distance]) return i - distance;
-    if (frames[i + distance] && (i > 110 || i + distance <= 110))
-      return i + distance;
+let frames: string[] = [];
+let filmPromise: Promise<string[]> | null = null;
+function loadFilmFrames(onReady?: () => void) {
+  if (frames.length) {
+    onReady?.();
+    return Promise.resolve(frames);
   }
-  return 0;
-});
+  if (!filmPromise && typeof window !== "undefined") {
+    filmPromise = fetch("/film.bin")
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((text) => {
+        if (text) frames = text.trim().split("\n");
+        return frames;
+      })
+      .catch(() => frames);
+  }
+  filmPromise?.then(() => onReady?.());
+  return filmPromise;
+}
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 type FilmAudioState = {
   ctx: AudioContext | null;
@@ -390,6 +395,14 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       prevTime = 0,
       target = locked && screen === "home" ? 1 : 0,
       pos = locked && screen === "home" ? 1 : 0;
+    const wake = () => {
+      if (!raf && active) raf = requestAnimationFrame(paint);
+    };
+    const poster = new Image();
+    poster.decoding = "async";
+    poster.onload = wake;
+    poster.src =
+      screen === "home" && !locked ? "/hero-poster.jpg" : "/og-image.jpg";
     const get = (i: number) => {
       if (i < 0 || i >= frames.length) return;
       if (!cache.has(i)) {
@@ -400,9 +413,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
           (raw.startsWith("/9j/")
             ? "data:image/jpeg;base64,"
             : "data:image/webp;base64,") + raw;
-        const wake = () => {
-          if (!raf && active) raf = requestAnimationFrame(paint);
-        };
         img.decode ? img.decode().then(wake, wake) : (img.onload = wake);
         cache.set(i, img);
       }
@@ -412,10 +422,15 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     const warmEnd = screen === "home" ? 110 : 191;
     const warmBatch = () => {
       if (!active || warmIdx > warmEnd) return;
+      if (!frames.length) return;
       for (let k = 0; k < 6 && warmIdx <= warmEnd; k++, warmIdx++) get(warmIdx);
       warmTimer = window.setTimeout(warmBatch, 16);
     };
-    warmBatch();
+    loadFilmFrames(() => {
+      if (!active) return;
+      warmBatch();
+      wake();
+    });
     let lastWidth = window.innerWidth;
     let bottomLatched = false;
     const onScroll = () => {
@@ -502,6 +517,8 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         ctx.drawImage(img, 0, 0, c.width, c.height);
         last = drawIdx;
         c.dataset.frame = String(drawIdx);
+      } else if (last === -1 && poster.complete && poster.naturalWidth) {
+        ctx.drawImage(poster, 0, 0, c.width, c.height);
       }
       for (let j = 1; j <= 12; j++) {
         get(i + j * (target < pos ? -1 : 1));

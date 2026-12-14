@@ -1,5 +1,4 @@
 import tailwind from "@tailwindcss/vite";
-import { viteSingleFile } from "vite-plugin-singlefile";
 import { readFileSync } from "node:fs";
 async function connect(server, preview = false) {
   const { handleGame, markServer } = await import(
@@ -30,7 +29,6 @@ export default {
   },
   plugins: [
     tailwind(),
-    viteSingleFile(),
     {
       name: "game-api",
       configureServer: (server) => connect(server),

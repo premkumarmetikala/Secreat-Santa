@@ -136,24 +136,40 @@ if (
       readFileSync(new URL("./dist/index.html", import.meta.url), "utf8"),
     ),
   );
+  const mime = {
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".bin": "application/octet-stream",
+    ".mp3": "audio/mpeg",
+    ".ttf": "font/ttf",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".xml": "application/xml; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+  };
   createServer((req, res) => {
-    if (/^\/film\/hd-(?:[0-9]|1[0-9]|2[0-3])\.bin$/.test(req.url)) {
-      try {
-        const file = readFileSync(new URL("./dist" + req.url, import.meta.url));
-        res.setHeader("Content-Type", "application/octet-stream");
-        res.setHeader("Cache-Control", "public, max-age=86400");
-        return res.end(file);
-      } catch {
-        res.statusCode = 404;
-        return res.end();
-      }
-    }
+    const cleanUrl = (req.url || "/").split("?")[0];
     if (
-      req.url === "/api" ||
-      req.url === "/config" ||
-      req.url === "/favicon.ico"
+      cleanUrl === "/api" ||
+      cleanUrl === "/config" ||
+      cleanUrl === "/favicon.ico"
     )
       return handleGame(req, res);
+    if (cleanUrl !== "/" && cleanUrl !== "/index.html" && !cleanUrl.includes("..")) {
+      try {
+        const file = readFileSync(new URL("./dist" + cleanUrl, import.meta.url));
+        const ext = cleanUrl.slice(cleanUrl.lastIndexOf(".")).toLowerCase();
+        if (mime[ext]) res.setHeader("Content-Type", mime[ext]);
+        res.setHeader(
+          "Cache-Control",
+          cleanUrl.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=86400",
+        );
+        return res.end(file);
+      } catch {}
+    }
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
