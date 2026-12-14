@@ -44,10 +44,17 @@ export default {
       name: "game-api",
       configureServer: (server) => connect(server),
       configurePreviewServer: (server) => connect(server, true),
-      transformIndexHtml(html, context) {
-        return context.server
-          ? html.replace("<html ", '<html data-exchange="online" ')
-          : html;
+      transformIndexHtml: {
+        order: "post",
+        handler(html, context) {
+          if (context.server) {
+            return html.replace("<html ", '<html data-exchange="online" ');
+          }
+          return html.replace(
+            /<link rel="stylesheet"([^>]*href="([^"]+)")[^>]*>/g,
+            '<link rel="preload" as="style"$1 onload="this.onload=null;this.rel=\'stylesheet\'" /><noscript><link rel="stylesheet"$1 /></noscript>',
+          );
+        },
       },
     },
   ],

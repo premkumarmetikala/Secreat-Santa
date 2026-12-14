@@ -109,6 +109,10 @@
     <title>
       Secret Santa Game 2026 — Online Secret Santa Generator for Office Teams
     </title>
+    <style>
+      html,body{margin:0;background:#141519;color:#f8f3e9}
+      .bootPoster{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+    </style>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -153,7 +157,18 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <picture aria-hidden="true">
+        <source media="(max-width: 640px)" srcset="/hero-poster-mobile.webp" />
+        <img
+          class="bootPoster"
+          src="/hero-poster.webp"
+          alt=""
+          decoding="async"
+          fetchpriority="high"
+        />
+      </picture>
+    </div>
     <script type="module" src="/main.tsx"></script>
   </body>
 </html>
