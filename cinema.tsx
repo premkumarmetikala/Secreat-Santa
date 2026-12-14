@@ -218,7 +218,7 @@ function stopDoorMusic(tau = 0.18) {
   filmAudio.doorSrc = null;
   filmAudio.doorGain = null;
 }
-function syncDoorMusic(enabled: boolean, pos: number) {
+function syncDoorMusic(enabled: boolean, pos: number): boolean {
   const { ctx, buffer, unlocked } = filmAudio;
   if (
     !ctx ||
@@ -228,43 +228,46 @@ function syncDoorMusic(enabled: boolean, pos: number) {
     document.hidden ||
     ctx.state !== "running"
   ) {
-    stopDoorMusic(0.1);
-    return;
+    stopDoorMusic(0.14);
+    return false;
   }
-  // Only play & gradually align door music when the doors actually crack open (~frame 72..106).
-  if (pos < 0.65 || pos > 0.97) {
-    if (filmAudio.doorActive) stopDoorMusic(0.18);
-    return;
+  // Only play & blend door music once while the doors crack open (~frame 72..106).
+  if (pos < 0.65 || pos > 0.96) {
+    if (filmAudio.doorActive) stopDoorMusic(0.28);
+    return false;
   }
   const now = ctx.currentTime;
-  const p = clamp((pos - 0.65) / 0.32);
-  const targetGain = Math.sin(p * Math.PI) * 0.55;
+  const p = clamp((pos - 0.65) / 0.31);
+  const targetGain = Math.sin(p * Math.PI) * 0.48;
   if (!filmAudio.doorActive || !filmAudio.doorSrc || !filmAudio.doorGain) {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.loop = true;
-    src.loopStart = 4.5;
-    src.loopEnd = Math.min(6.9, Math.max(5.2, buffer.duration - 4.5));
+    const startOffset = Math.min(buffer.duration - 0.5, 4.5 + p * 1.4);
+    const dur = Math.max(0.4, Math.min(2.6, buffer.duration - startOffset));
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.setValueAtTime(5200, now);
+    lp.frequency.setValueAtTime(4200, now);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.setTargetAtTime(targetGain, now, 0.14);
+    g.gain.setTargetAtTime(targetGain, now, 0.22);
     src.connect(lp);
     lp.connect(g);
     g.connect(ctx.destination);
-    const startOffset = Math.min(
-      src.loopEnd - 0.1,
-      src.loopStart + p * (src.loopEnd - src.loopStart),
-    );
-    src.start(0, startOffset);
+    src.onended = () => {
+      if (filmAudio.doorSrc === src) {
+        filmAudio.doorSrc = null;
+        filmAudio.doorGain = null;
+        filmAudio.doorActive = false;
+      }
+    };
+    src.start(0, startOffset, dur);
     filmAudio.doorSrc = src;
     filmAudio.doorGain = g;
     filmAudio.doorActive = true;
   } else {
-    filmAudio.doorGain.gain.setTargetAtTime(targetGain, now, 0.12);
+    filmAudio.doorGain.gain.setTargetAtTime(targetGain, now, 0.16);
   }
+  return true;
 }
 function playGiftRevealAudio(enabled: boolean) {
   const { ctx, buffer, unlocked } = filmAudio;
@@ -414,6 +417,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     };
     warmBatch();
     let lastWidth = window.innerWidth;
+    let bottomLatched = false;
     const onScroll = () => {
       if (!raf && active && screen === "home")
         raf = requestAnimationFrame(paint);
@@ -426,10 +430,9 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         document.documentElement.scrollHeight -
           Math.max(window.innerHeight, document.documentElement.clientHeight),
       );
-      target =
-        window.scrollY >= maxScroll - 24
-          ? 1
-          : clamp(window.scrollY / maxScroll);
+      if (window.scrollY >= maxScroll - 48) bottomLatched = true;
+      else if (window.scrollY < maxScroll - 96) bottomLatched = false;
+      target = bottomLatched ? 1 : clamp(window.scrollY / maxScroll);
     };
     const onResize = () => {
       const w = window.innerWidth;
@@ -459,10 +462,15 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         i = Math.round(pos * 110);
         syncTitles(pos * 110);
         if (soundRef.current && filmAudio.unlocked && !locked) {
-          updateAmbientAudio(true, 0.42, 6500, 0.25);
-          syncDoorMusic(true, pos);
+          const doorPlaying = syncDoorMusic(true, pos);
+          updateAmbientAudio(
+            true,
+            doorPlaying ? 0.24 : 0.42,
+            doorPlaying ? 5200 : 6500,
+            0.25,
+          );
         } else {
-          stopDoorMusic(0.1);
+          stopDoorMusic(0.14);
         }
       } else if (screen === "invitation") i = 110;
       else if (screen === "lobby") i = 64;
