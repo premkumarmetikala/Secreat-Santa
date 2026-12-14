@@ -85,6 +85,7 @@ type FilmAudioState = {
   doorGain: GainNode | null;
   doorActive: boolean;
   unlocked: boolean;
+  justUnlockedAt: number;
 };
 const filmAudio: FilmAudioState = {
   ctx: null,
@@ -99,6 +100,7 @@ const filmAudio: FilmAudioState = {
   doorGain: null,
   doorActive: false,
   unlocked: false,
+  justUnlockedAt: 0,
 };
 function preloadAudioBytes() {
   if (!filmAudio.rawBytes && typeof window !== "undefined") {
@@ -313,7 +315,10 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       if (ev && ev.isTrusted) unlockMobileAudio(ctx);
       const markRunning = () => {
         if (ctx.state === "running") {
-          filmAudio.unlocked = true;
+          if (!filmAudio.unlocked) {
+            filmAudio.unlocked = true;
+            filmAudio.justUnlockedAt = performance.now();
+          }
           startAmbientLoop();
           applyState();
         }
@@ -771,7 +776,11 @@ export function Pill({ M, screen, home, sound, S, offline = false }) {
           className="audioSwap"
           aria-label={sound ? "Mute" : "Enable sound"}
           onClick={() => {
-            if (sound && !filmAudio.unlocked) {
+            if (
+              sound &&
+              (!filmAudio.unlocked ||
+                performance.now() - filmAudio.justUnlockedAt < 400)
+            ) {
               window.dispatchEvent(new Event("film-audio-unlock"));
               return;
             }
