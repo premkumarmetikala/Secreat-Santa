@@ -3278,6 +3278,8 @@ body .organizer .money :is(input, select):focus {
     border-radius: 999px;
     background: #fff5e540;
     margin: 0 auto 14px;
+    align-self: center;
+    justify-self: center;
     touch-action: none;
     cursor: grab;
   }
