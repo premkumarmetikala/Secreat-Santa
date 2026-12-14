@@ -57,24 +57,40 @@ export function Swash({ ch }: { ch: SwashLetter }) {
 import filmAudioUrl from "./film-audio.mp3";
 // @ts-ignore Vite embeds the uploaded bells audio track for offline playback.
 import bellsAudioUrl from "./bells-audio.mp3";
-let frames: string[] = [];
-let filmPromise: Promise<string[]> | null = null;
-function loadFilmFrames(onReady?: () => void) {
-  if (frames.length) {
-    onReady?.();
-    return Promise.resolve(frames);
+let frames: string[] = Array(192).fill("");
+let homePromise: Promise<void> | null = null;
+let revealPromise: Promise<void> | null = null;
+function loadFilmFrames(part: "home" | "reveal", onReady?: () => void) {
+  if (part === "home") {
+    if (!homePromise && typeof window !== "undefined") {
+      homePromise = fetch("/film-home.bin")
+        .then((r) => (r.ok ? r.text() : ""))
+        .then((text) => {
+          if (text) {
+            const lines = text.trim().split("\n");
+            for (let i = 0; i < lines.length && i <= 110; i++)
+              frames[i] = lines[i];
+          }
+        })
+        .catch(() => {});
+    }
+    homePromise?.then(() => onReady?.());
+    return homePromise;
   }
-  if (!filmPromise && typeof window !== "undefined") {
-    filmPromise = fetch("/film.bin")
+  if (!revealPromise && typeof window !== "undefined") {
+    revealPromise = fetch("/film-reveal.bin")
       .then((r) => (r.ok ? r.text() : ""))
       .then((text) => {
-        if (text) frames = text.trim().split("\n");
-        return frames;
+        if (text) {
+          const lines = text.trim().split("\n");
+          for (let i = 0; i < lines.length && 111 + i < frames.length; i++)
+            frames[111 + i] = lines[i];
+        }
       })
-      .catch(() => frames);
+      .catch(() => {});
   }
-  filmPromise?.then(() => onReady?.());
-  return filmPromise;
+  revealPromise?.then(() => onReady?.());
+  return revealPromise;
 }
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 type FilmAudioState = {
@@ -310,7 +326,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     }
   }, [sound, screen]);
   useEffect(() => {
-    preloadAudioBytes();
     const applyState = () => {
       if (soundRef.current && filmAudio.unlocked) {
         updateAmbientAudio(
@@ -342,8 +357,9 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         if (ev && ev.isTrusted) unlockMobileAudio(ctx);
       }
     };
-    // Attempt auto-start immediately on load so desktop users don't have to toggle the button.
-    unlock();
+    if ((navigator as any).userActivation?.hasBeenActive) {
+      unlock();
+    }
     const onVis = () => {
       if (document.hidden) {
         updateAmbientAudio(false, 0, 6500, 0.06);
@@ -402,9 +418,13 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     poster.decoding = "async";
     poster.onload = wake;
     poster.src =
-      screen === "home" && !locked ? "/hero-poster.jpg" : "/og-image.jpg";
+      screen === "home" && !locked
+        ? window.innerWidth <= 640
+          ? "/hero-poster-mobile.webp"
+          : "/hero-poster.webp"
+        : "/og-image.jpg";
     const get = (i: number) => {
-      if (i < 0 || i >= frames.length) return;
+      if (i < 0 || i >= frames.length || !frames[i]) return;
       if (!cache.has(i)) {
         const img = new Image();
         img.decoding = "async";
@@ -422,15 +442,37 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     const warmEnd = screen === "home" ? 110 : 191;
     const warmBatch = () => {
       if (!active || warmIdx > warmEnd) return;
-      if (!frames.length) return;
       for (let k = 0; k < 6 && warmIdx <= warmEnd; k++, warmIdx++) get(warmIdx);
       warmTimer = window.setTimeout(warmBatch, 16);
     };
-    loadFilmFrames(() => {
-      if (!active) return;
-      warmBatch();
-      wake();
-    });
+    let filmStarted = false;
+    let idleTimer = 0;
+    const startFilm = () => {
+      if (filmStarted || !active) return;
+      filmStarted = true;
+      const part = screen === "home" || screen === "lobby" ? "home" : "reveal";
+      loadFilmFrames(part, () => {
+        if (!active) return;
+        warmBatch();
+        wake();
+      });
+      if (part === "home" && screen === "home") {
+        window.setTimeout(() => active && loadFilmFrames("reveal"), 3500);
+      }
+    };
+    const kick = () => {
+      clearTimeout(idleTimer);
+      startFilm();
+    };
+    if (screen !== "home" || locked) {
+      startFilm();
+    } else {
+      idleTimer = window.setTimeout(startFilm, 2200);
+      window.addEventListener("scroll", kick, { once: true, passive: true });
+      window.addEventListener("wheel", kick, { once: true, passive: true });
+      window.addEventListener("touchstart", kick, { once: true, passive: true });
+      window.addEventListener("pointerdown", kick, { once: true, passive: true });
+    }
     let lastWidth = window.innerWidth;
     let bottomLatched = false;
     const onScroll = () => {
@@ -538,13 +580,38 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     return () => {
       active = false;
       clearTimeout(warmTimer);
+      clearTimeout(idleTimer);
       cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", kick);
+      window.removeEventListener("wheel", kick);
+      window.removeEventListener("touchstart", kick);
+      window.removeEventListener("pointerdown", kick);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
   }, [screen, opening, motionOff, locked]);
   return (
     <div className="film" aria-hidden>
+      {screen === "home" && !locked ? (
+        <picture>
+          <source media="(max-width: 640px)" srcSet="/hero-poster-mobile.webp" />
+          <img
+            className="poster"
+            src="/hero-poster.webp"
+            alt=""
+            decoding="async"
+            fetchPriority="high"
+          />
+        </picture>
+      ) : (
+        <img
+          className="poster"
+          src="/og-image.jpg"
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+        />
+      )}
       <canvas width={1920} height={1080} ref={canvas} />
       <div className="veil" />
       {Array.from({ length: 46 }, (_, i) => (

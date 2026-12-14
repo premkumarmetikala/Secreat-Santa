@@ -5,7 +5,6 @@
 
 import React, { useEffect, useId, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { parse as parseFont } from "opentype.js";
 // @ts-ignore Vite bundles the signature font for instant offline availability.
 import signatureFontUrl from "./signature-font.ttf";
 
@@ -67,6 +66,7 @@ async function loadFontFromPaths(fontPaths: string[]): Promise<SignatureFont> {
       const response = await fetch(path);
       if (!response.ok) continue;
 
+      const { parse: parseFont } = await import("opentype.js");
       const fontBuffer = await response.arrayBuffer();
       const font = parseFont(fontBuffer) as SignatureFont;
       fontCache.set(cacheKey, font);

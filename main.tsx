@@ -1,6 +1,10 @@
-import { Admin } from "./admin";
-import { Friends } from "./friends";
-import React, { useEffect, useState as state, useRef } from "react";
+import React, { Suspense, useEffect, useState as state, useRef } from "react";
+const Admin = React.lazy(() =>
+  import("./admin").then((m) => ({ default: m.Admin })),
+);
+const Friends = React.lazy(() =>
+  import("./friends").then((m) => ({ default: m.Friends })),
+);
 import { createRoot } from "react-dom/client";
 import {
   motion,
@@ -521,12 +525,14 @@ function AdminPage({ close }) {
         >
           <ArrowLeft size={17} /> Back
         </button>
-        <Admin
-          initial="signin"
-          request={requestJSON}
-          day={day}
-          future={future}
-        />
+        <Suspense fallback={<ChristmasLoader />}>
+          <Admin
+            initial="signin"
+            request={requestJSON}
+            day={day}
+            future={future}
+          />
+        </Suspense>
       </div>
     </main>
   );
@@ -1115,11 +1121,13 @@ function App() {
               </div>
             </>
           ) : modal === "Play with friends" ? (
-            <Friends
-              close={() => M("")}
-              invite={invite}
-              celebrate={() => celebrate()}
-            />
+            <Suspense fallback={<p>Loading…</p>}>
+              <Friends
+                close={() => M("")}
+                invite={invite}
+                celebrate={() => celebrate()}
+              />
+            </Suspense>
           ) : modal === "How to play" ? (
             <>
               <div className="guideSteps">

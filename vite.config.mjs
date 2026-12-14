@@ -15,6 +15,17 @@ async function connect(server, preview = false) {
   });
 }
 export default {
+  build: {
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          motion: ["framer-motion"],
+          radix: ["@radix-ui/react-dialog"],
+        },
+      },
+    },
+  },
   server: {
     fs: {
       deny: [
