@@ -196,6 +196,18 @@ function FestiveModal({ title, close, children }) {
   const organizer = title === "Sign in";
   const controls = useDragControls();
   const trigger = useRef(document.activeElement as HTMLElement);
+  const [isMobile, setIsMobile] = state(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 640px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const onChange = () => setIsMobile(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const sheetMode = isMobile || organizer;
   const closeSheet = () => {
     if (
       document.querySelector(".organizer[data-dirty=true]") &&
@@ -221,34 +233,46 @@ function FestiveModal({ title, close, children }) {
         >
           <motion.div
             className={"sheet" + (organizer ? " teamSheet" : "")}
-            initial={organizer ? { opacity: 0, y: reduced ? 0 : 25 } : false}
+            initial={
+              sheetMode
+                ? { opacity: 0, y: reduced ? 0 : isMobile ? 48 : 25 }
+                : false
+            }
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.32, bounce: 0 }}
-            drag={organizer ? "y" : false}
+            transition={{ type: "spring", duration: 0.36, bounce: 0 }}
+            drag={sheetMode ? "y" : false}
             dragListener={false}
             dragControls={controls}
             dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.8 }}
+            dragElastic={{ top: 0.04, bottom: 0.65 }}
             dragMomentum={false}
             onDragEnd={(_, info) => {
               if (
-                info.offset.y > 100 ||
-                (info.offset.y > 24 && info.velocity.y > 550)
+                info.offset.y > 90 ||
+                (info.offset.y > 24 && info.velocity.y > 420)
               )
                 closeSheet();
             }}
           >
-            {organizer ? (
+            {sheetMode && (
               <div
                 className="grab"
                 aria-hidden
                 onPointerDown={(e) => controls.start(e)}
               />
-            ) : (
-              <Dialog.Title>{title}</Dialog.Title>
+            )}
+            {!organizer && (
+              <div
+                className={isMobile ? "sheetHead" : undefined}
+                onPointerDown={
+                  isMobile ? (e) => controls.start(e) : undefined
+                }
+              >
+                <Dialog.Title>{title}</Dialog.Title>
+              </div>
             )}
             <Dialog.Close className="round close" aria-label="Close">
-              <X />
+              <X size={18} />
             </Dialog.Close>
             {children}
           </motion.div>
@@ -504,7 +528,7 @@ function AdminPage({ close }) {
           className="adminReturn"
           onClick={leave}
         >
-          <ArrowLeft size={17} /> Back to gift
+          <ArrowLeft size={17} /> Back
         </button>
         <Admin
           initial="signin"
