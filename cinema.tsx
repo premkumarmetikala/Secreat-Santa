@@ -129,6 +129,11 @@ function unlockMobileAudio(ctx: AudioContext) {
 function ensureAudioGraph(onReady?: () => void) {
   if (typeof window === "undefined") return;
   if (!filmAudio.ctx) {
+    if (typeof navigator !== "undefined" && "audioSession" in navigator) {
+      try {
+        (navigator as any).audioSession.type = "playback";
+      } catch {}
+    }
     const AC = window.AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;
     const ctx: AudioContext = new AC();
@@ -264,7 +269,7 @@ function syncDoorMusic(enabled: boolean, pos: number) {
 function playGiftRevealAudio(enabled: boolean) {
   const { ctx, buffer, unlocked } = filmAudio;
   if (!enabled || !unlocked || !ctx || !buffer) return;
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
   stopDoorMusic(0.1);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -312,19 +317,22 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       ensureAudioGraph(applyState);
       const ctx = filmAudio.ctx;
       if (!ctx) return;
-      if (ev && ev.isTrusted) unlockMobileAudio(ctx);
       const markRunning = () => {
         if (ctx.state === "running") {
           if (!filmAudio.unlocked) {
             filmAudio.unlocked = true;
             filmAudio.justUnlockedAt = performance.now();
           }
+          unlockMobileAudio(ctx);
           startAmbientLoop();
           applyState();
         }
       };
       if (ctx.state === "running") markRunning();
-      else ctx.resume().then(markRunning).catch(() => {});
+      else {
+        ctx.resume().then(markRunning).catch(() => {});
+        if (ev && ev.isTrusted) unlockMobileAudio(ctx);
+      }
     };
     // Attempt auto-start immediately on load so desktop users don't have to toggle the button.
     unlock();
@@ -416,10 +424,10 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       const maxScroll = Math.max(
         1,
         document.documentElement.scrollHeight -
-          document.documentElement.clientHeight,
+          Math.max(window.innerHeight, document.documentElement.clientHeight),
       );
       target =
-        window.scrollY >= maxScroll - 6
+        window.scrollY >= maxScroll - 24
           ? 1
           : clamp(window.scrollY / maxScroll);
     };
