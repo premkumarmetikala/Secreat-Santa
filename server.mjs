@@ -7,6 +7,7 @@ import { check, exchange } from "./exchange.mjs";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 const createClient =
   process.env.SUPABASE_URL &&
   (await import("@supabase/supabase-js")).createClient;
@@ -167,6 +168,13 @@ if (
           "Cache-Control",
           cleanUrl.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=86400",
         );
+        if (
+          /\.(js|css|xml|txt|svg)$/.test(ext) &&
+          String(req.headers["accept-encoding"] || "").includes("gzip")
+        ) {
+          res.setHeader("Content-Encoding", "gzip");
+          return res.end(gzipSync(file));
+        }
         return res.end(file);
       } catch {}
     }

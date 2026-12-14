@@ -3,7 +3,7 @@
  * https://spell.sh/docs/signature
  */
 
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 // @ts-ignore Vite bundles the signature font for instant offline availability.
 import signatureFontUrl from "./signature-font.ttf";
@@ -221,6 +221,8 @@ export function Signature({
   const [paths, setPaths] = useState<string[]>([]);
   const [replay, setReplay] = useState(0);
   const [fading, setFading] = useState(false);
+  const [visibleInView, setVisibleInView] = useState(!inView);
+  const svgRef = useRef<SVGSVGElement>(null);
   const motionOff = useReducedMotion();
   const [box, setBox] = useState({
     viewBox: `0 0 ${text.length * fontSize * 0.6} ${SVG_HEIGHT}`,
@@ -236,6 +238,27 @@ export function Signature({
   const gradId = `signature-ink-${uid}`;
 
   useEffect(() => {
+    if (!inView || visibleInView) return;
+    const el = svgRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVisibleInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleInView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [inView, visibleInView]);
+
+  useEffect(() => {
+    if (!visibleInView) return;
     let isCancelled = false;
 
     async function loadSignaturePaths() {
@@ -270,7 +293,7 @@ export function Signature({
     return () => {
       isCancelled = true;
     };
-  }, [text, fontSize, baseline, horizontalPadding]);
+  }, [text, fontSize, baseline, horizontalPadding, visibleInView]);
 
   useEffect(() => {
     if (!loop || motionOff || paths.length === 0) return;
@@ -292,6 +315,7 @@ export function Signature({
 
   return (
     <motion.svg
+      ref={svgRef}
       key={`${paths.length}-${replay}`}
       width={box.width}
       height={box.height}
