@@ -146,6 +146,7 @@ if (
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
     ".png": "image/png",
+    ".ico": "image/x-icon",
     ".svg": "image/svg+xml",
     ".xml": "application/xml; charset=utf-8",
     ".txt": "text/plain; charset=utf-8",
@@ -154,8 +155,7 @@ if (
     const cleanUrl = (req.url || "/").split("?")[0];
     if (
       cleanUrl === "/api" ||
-      cleanUrl === "/config" ||
-      cleanUrl === "/favicon.ico"
+      cleanUrl === "/config"
     )
       return handleGame(req, res);
     if (cleanUrl !== "/" && cleanUrl !== "/index.html" && !cleanUrl.includes("..")) {
