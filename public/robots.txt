@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api
+Disallow: /config
+
+Sitemap: https://secretsanta-xmas.vercel.app/sitemap.xml
