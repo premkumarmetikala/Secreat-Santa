@@ -10,12 +10,6 @@ const FestiveModal = React.lazy(() =>
 );
 import { createRoot } from "react-dom/client";
 import {
-  motion,
-  MotionConfig,
-  AnimatePresence,
-  useReducedMotion,
-} from "framer-motion";
-import {
   History,
   Hand,
   Gift,
@@ -41,7 +35,6 @@ import {
 import { Action } from "./button";
 import { Film, Journey, Pill, Swash } from "./cinema";
 import { Snowflake, ArrowRight, Pointer } from "lucide-react";
-import confetti from "canvas-confetti";
 import { createClient } from "@supabase/supabase-js";
 import "./style.css";
 type Invite = { name: string; email: string; ticket?: string };
@@ -178,24 +171,18 @@ async function api(a): Promise<Game> {
 }
 function celebrate() {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    confetti({
-      particleCount: 145,
-      spread: 108,
-      origin: { y: 0.59 },
-      colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
-      zIndex: 100,
-    });
+    void import("canvas-confetti").then(({ default: confetti }) =>
+      confetti({
+        particleCount: 145,
+        spread: 108,
+        origin: { y: 0.59 },
+        colors: ["#ffd479", "#b93646", "#68b999", "#ffffff"],
+        zIndex: 100,
+      }),
+    );
 }
 function FrostedCard({ children }) {
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="card"
-    >
-      {children}
-    </motion.section>
-  );
+  return <section className="card">{children}</section>;
 }
 // FestiveModal is lazy-loaded from ./modal.tsx
 function ParticipantAvatar({ name, i, you, managed }) {
@@ -239,12 +226,9 @@ function GiftProgressTracker({ step, save, busy }) {
           aria-pressed={i < step}
           onClick={() => save(step === i + 1 ? i : i + 1)}
         >
-          <motion.b
-            aria-hidden
-            animate={{ scale: i < step ? [0.8, 1.2, 1] : 1 }}
-          >
+          <b aria-hidden style={{ transition: "transform .25s ease" }}>
             {i < step ? <Check size={17} /> : i + 1}
-          </motion.b>
+          </b>
           {s}
         </button>
       ))}
@@ -480,7 +464,7 @@ function App() {
   const [personal, remember] = state<string>(localStorage.santaLast || "");
   const seq = useRef(0),
     timer = useRef<any>(null),
-    reduced = useReducedMotion(),
+    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     demo = g?.code === "DEMO";
   const toastScreen = useRef(screen);
   useEffect(() => {
@@ -799,36 +783,7 @@ function App() {
         <AdminPage close={() => M("")} />
       ) : (
         <main>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={screen}
-              className="page"
-              tabIndex={-1}
-              onAnimationComplete={() => {
-                if (
-                  screen !== "home" &&
-                  !document.querySelector("[role=dialog]") &&
-                  document.activeElement === document.body
-                )
-                  document
-                    .querySelector<HTMLElement>(".page")
-                    ?.focus({ preventScroll: true });
-              }}
-              initial={{ opacity: 0, y: 14, scale: 0.99 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{
-                opacity: 0,
-                y: -10,
-                scale: 0.995,
-                transition: {
-                  duration: screen === "mission" || reduced ? 0 : 0.14,
-                },
-              }}
-              transition={{
-                duration: reduced ? 0 : 0.32,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-            >
+          <div key={screen} className="page" tabIndex={-1}>
               {screen === "invitation" ? (
                 <div className="privateEntry">
                   <h1>Your gift awaits.</h1>
@@ -896,10 +851,11 @@ function App() {
                         </span>
                       </div>
                       <div className="bar">
-                        <motion.div
-                          animate={{
+                        <div
+                          style={{
                             width:
                               Math.min(100, (g.players.length / 3) * 100) + "%",
+                            transition: "width .35s cubic-bezier(.22,1,.36,1)",
                           }}
                         />
                       </div>
@@ -1009,9 +965,8 @@ function App() {
                 )}
               </>
             )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+          </div>
+        </main>
       )}
       {modal && modal !== "Sign in" && (
         <Suspense fallback={null}>
@@ -1290,8 +1245,4 @@ function App() {
     </div>
   );
 }
-createRoot(document.querySelector("#root")).render(
-  <MotionConfig reducedMotion="user">
-    <App />
-  </MotionConfig>,
-);
+createRoot(document.querySelector("#root")).render(<App />);

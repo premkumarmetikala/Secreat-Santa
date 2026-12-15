@@ -844,7 +844,7 @@ select {
 .film {
   pointer-events: none;
   overflow: hidden;
-  background: #141519;
+  background: transparent;
 }
 .film .poster,
 .film canvas,

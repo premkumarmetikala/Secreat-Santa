@@ -1,6 +1,19 @@
 import { Action } from "./button";
 import React, { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+const useReducedMotion = () => {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+};
 const LazySignature = React.lazy(() =>
   import("./signature").then((m) => ({ default: m.Signature })),
 );
@@ -601,18 +614,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
   }, [screen, opening, motionOff, locked]);
   return (
     <div className="film" aria-hidden>
-      {screen === "home" && !locked ? (
-        <picture>
-          <source media="(max-width: 640px)" srcSet="/hero-poster-mobile.webp" />
-          <img
-            className="poster"
-            src="/hero-poster.webp"
-            alt=""
-            decoding="async"
-            fetchPriority="high"
-          />
-        </picture>
-      ) : (
+      {(screen !== "home" || locked) && (
         <img
           className="poster"
           src="/og-image.jpg"
