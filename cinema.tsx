@@ -83,25 +83,42 @@ import bellsAudioUrl from "./bells-audio.mp3";
 let frames: string[] = Array(192).fill("");
 let homePromise: Promise<void> | null = null;
 let revealPromise: Promise<void> | null = null;
+let homeComplete = false;
+let revealComplete = false;
+let filmAbort: AbortController | null = null;
 const homeListeners = new Set<(idx: number) => void>();
 const revealListeners = new Set<(idx: number) => void>();
+
+function pauseFilmDownloads() {
+  if (filmAbort) {
+    filmAbort.abort();
+    filmAbort = null;
+    if (!homeComplete) homePromise = null;
+    if (!revealComplete) revealPromise = null;
+  }
+}
 
 async function streamFrames(
   url: string,
   offset: number,
   maxCount: number,
   listeners: Set<(idx: number) => void>,
+  signal: AbortSignal,
+  onFinished: () => void,
 ) {
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     if (!res.ok) return;
     if (!res.body?.getReader) {
       const text = await res.text();
       const lines = text.trim().split("\n");
       for (let i = 0; i < lines.length && i < maxCount; i++) {
-        frames[offset + i] = lines[i];
-        listeners.forEach((fn) => fn(offset + i));
+        if (!frames[offset + i]) {
+          frames[offset + i] = lines[i];
+          listeners.forEach((fn) => fn(offset + i));
+        }
       }
+      onFinished();
       return;
     }
     const reader = res.body.getReader();
@@ -117,9 +134,11 @@ async function streamFrames(
         const line = carry.slice(0, nl).trim();
         carry = carry.slice(nl + 1);
         if (line) {
-          frames[offset + idx] = line;
-          const readyIdx = offset + idx;
-          listeners.forEach((fn) => fn(readyIdx));
+          if (!frames[offset + idx]) {
+            frames[offset + idx] = line;
+            const readyIdx = offset + idx;
+            listeners.forEach((fn) => fn(readyIdx));
+          }
           idx++;
         }
         nl = carry.indexOf("\n");
@@ -127,12 +146,14 @@ async function streamFrames(
     }
     carry += decoder.decode();
     const tail = carry.trim();
-    if (tail && idx < maxCount) {
+    if (tail && idx < maxCount && !frames[offset + idx]) {
       frames[offset + idx] = tail;
       listeners.forEach((fn) => fn(offset + idx));
+      idx++;
     }
+    if (idx >= maxCount) onFinished();
   } catch {
-    // Ignore transient offline/aborted reads
+    // Aborted or transient offline read; can resume on next loadFilmFrames call
   }
 }
 
@@ -144,7 +165,19 @@ function loadFilmFrames(
   if (part === "home") {
     if (onFrame) homeListeners.add(onFrame);
     if (!homePromise && typeof window !== "undefined") {
-      homePromise = streamFrames("/film-home.bin", 0, 111, homeListeners);
+      filmAbort?.abort();
+      const ac = new AbortController();
+      filmAbort = ac;
+      homePromise = streamFrames(
+        "/film-home.bin",
+        0,
+        111,
+        homeListeners,
+        ac.signal,
+        () => {
+          homeComplete = true;
+        },
+      );
     }
     homePromise?.then(() => {
       if (onFrame) homeListeners.delete(onFrame);
@@ -154,7 +187,19 @@ function loadFilmFrames(
   }
   if (onFrame) revealListeners.add(onFrame);
   if (!revealPromise && typeof window !== "undefined") {
-    revealPromise = streamFrames("/film-reveal.bin", 111, 81, revealListeners);
+    filmAbort?.abort();
+    const ac = new AbortController();
+    filmAbort = ac;
+    revealPromise = streamFrames(
+      "/film-reveal.bin",
+      111,
+      81,
+      revealListeners,
+      ac.signal,
+      () => {
+        revealComplete = true;
+      },
+    );
   }
   revealPromise?.then(() => {
     if (onFrame) revealListeners.delete(onFrame);
@@ -377,12 +422,21 @@ function playGiftRevealAudio(enabled: boolean) {
   const offset = Math.min(8.8, Math.max(0, buffer.duration - 3.2));
   src.start(0, offset, Math.max(0.5, buffer.duration - offset));
 }
-export function Film({ screen, opening, locked = false, sound = true }) {
+export function Film({
+  screen,
+  opening,
+  locked = false,
+  sound = true,
+  paused = false,
+}) {
   const canvas = useRef<HTMLCanvasElement>(null),
     motionOff = useReducedMotion(),
     soundRef = useRef(sound),
     [buffering, setBuffering] = useState(false);
   soundRef.current = sound;
+  useEffect(() => {
+    if (paused) pauseFilmDownloads();
+  }, [paused]);
   useEffect(() => {
     if (!sound) {
       updateAmbientAudio(false, 0, 6500, 0.08);
@@ -519,7 +573,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     let filmStarted = false;
     let idleTimer = 0;
     const startFilm = () => {
-      if (filmStarted || !active) return;
+      if (filmStarted || !active || paused) return;
       filmStarted = true;
       const part = screen === "home" || screen === "lobby" ? "home" : "reveal";
       loadFilmFrames(
@@ -534,9 +588,6 @@ export function Film({ screen, opening, locked = false, sound = true }) {
           setBuffering(false);
           warmBatch();
           wake();
-          if (part === "home" && screen === "home") {
-            window.setTimeout(() => active && loadFilmFrames("reveal"), 600);
-          }
         },
       );
     };
@@ -544,7 +595,9 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       clearTimeout(idleTimer);
       startFilm();
     };
-    if (screen !== "home" || locked) {
+    if (paused) {
+      pauseFilmDownloads();
+    } else if (screen !== "home" || locked) {
       startFilm();
     } else {
       idleTimer = window.setTimeout(startFilm, 800);
@@ -672,7 +725,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, [screen, opening, motionOff, locked]);
+  }, [screen, opening, motionOff, locked, paused]);
   return (
     <div className="film" aria-hidden>
       {(screen !== "home" || locked) && (
@@ -933,7 +986,23 @@ export function Journey({
     </div>
   );
 }
-export function Pill({ M, screen, home, sound, S, offline = false }) {
+export function Pill({
+  M,
+  screen,
+  home,
+  sound,
+  S,
+  offline = false,
+  warmAdmin,
+}: {
+  M: (v: string) => void;
+  screen: string;
+  home: () => void;
+  sound: boolean;
+  S: React.Dispatch<React.SetStateAction<boolean>>;
+  offline?: boolean;
+  warmAdmin?: () => void;
+}) {
   const atHome = screen === "home";
   return (
     <header>
@@ -966,6 +1035,9 @@ export function Pill({ M, screen, home, sound, S, offline = false }) {
         ) : (
           <button
             className="guide"
+            onPointerEnter={warmAdmin}
+            onFocus={warmAdmin}
+            onTouchStart={warmAdmin}
             onClick={() => M("Sign in")}
             aria-label="Admin access"
           >

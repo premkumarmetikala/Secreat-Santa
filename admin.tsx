@@ -158,9 +158,15 @@ export function Admin({ request, day, future, initial }) {
           },
         });
       }
+      const hasSession =
+        !!localStorage.getItem("santa-organizer") ||
+        callback.has("access_token") ||
+        callback.has("error_description");
       const session = local.current
         ? localStorage.adminToken
-        : (await adminClient.auth.getSession()).data.session;
+        : hasSession
+          ? (await adminClient.auth.getSession()).data.session
+          : null;
       if (!live) throw Error("Sign-in closed.");
       if (
         callback.has("access_token") ||

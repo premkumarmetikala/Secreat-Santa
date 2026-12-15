@@ -65,7 +65,20 @@ const params = new URLSearchParams(location.hash.slice(1)),
 let client, ctx: AudioContext;
 let networkHosts: string[] = [];
 class TransportError extends Error {}
+let cachedConfig: Promise<any> | null = null;
 async function requestJSON(path: string, options: RequestInit = {}) {
+  if (path === "/config" && !options.method) {
+    if (!cachedConfig) {
+      cachedConfig = requestJSONUncached("/config", options).catch((e) => {
+        cachedConfig = null;
+        throw e;
+      });
+    }
+    return cachedConfig;
+  }
+  return requestJSONUncached(path, options);
+}
+async function requestJSONUncached(path: string, options: RequestInit = {}) {
   if (hosted) path = path === "/config" ? "/api/config" : "/api/game";
   let res: Response, text: string;
   try {
@@ -435,7 +448,7 @@ function AdminPage({ close }) {
         >
           <ArrowLeft size={17} /> Back
         </button>
-        <Suspense fallback={<ChristmasLoader />}>
+        <Suspense fallback={<ChristmasLoader label="Opening Admin…" />}>
           <Admin
             initial="signin"
             request={requestJSON}
@@ -778,6 +791,7 @@ function App() {
         opening={selected >= 0}
         locked={invited}
         sound={sound}
+        paused={!!modal}
       />
       {!invited && !fromInvitation && modal !== "Sign in" && (
         <Pill
@@ -790,6 +804,10 @@ function App() {
           sound={sound}
           S={S}
           offline={offline}
+          warmAdmin={() => {
+            void import("./admin");
+            void requestJSON("/config").catch(() => {});
+          }}
         />
       )}
       {modal === "Sign in" ? (
