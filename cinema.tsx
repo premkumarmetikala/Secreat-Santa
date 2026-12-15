@@ -1,7 +1,9 @@
 import { Action } from "./button";
 import React, { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Signature } from "./signature";
+const LazySignature = React.lazy(() =>
+  import("./signature").then((m) => ({ default: m.Signature })),
+);
 import {
   Snowflake,
   ArrowRight,
@@ -21,7 +23,14 @@ const captions = [
   [91, 103, 126, 140],
 ];
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
+let creditWarmed = false;
+function warmCredit() {
+  if (creditWarmed || typeof window === "undefined") return;
+  creditWarmed = true;
+  window.dispatchEvent(new Event("film-credit-ready"));
+}
 function syncTitles(i: number) {
+  if (i >= 75) warmCredit();
   const story = document.querySelector<HTMLElement>(".journey");
   if (story) {
     const done = i >= 103 || (story.dataset.finished === "true" && i >= 99);
@@ -639,7 +648,14 @@ export function Journey({
   locked = false,
 }) {
   const autoRaf = useRef(0);
+  const [creditReady, setCreditReady] = useState(locked || offline);
   useEffect(() => () => cancelAnimationFrame(autoRaf.current), []);
+  useEffect(() => {
+    if (creditReady) return;
+    const onReady = () => setCreditReady(true);
+    window.addEventListener("film-credit-ready", onReady, { once: true });
+    return () => window.removeEventListener("film-credit-ready", onReady);
+  }, [creditReady]);
   function advance() {
     window.dispatchEvent(new Event("film-audio-unlock"));
     const endY = Math.max(
@@ -749,6 +765,7 @@ export function Journey({
               top: document.documentElement.scrollHeight,
               behavior: "instant",
             });
+            warmCredit();
             syncTitles(110);
             document
               .querySelector<HTMLElement>(".claim input")
@@ -819,14 +836,20 @@ export function Journey({
         )}
         <p className="credit">
           <span>Built in ❤️ with Hyderabad by</span>
-          <Signature
-            text="Prem Jones"
-            fontSize={18}
-            duration={0.85}
-            className="creditSig"
-            inView
-            loop
-          />
+          {creditReady ? (
+            <React.Suspense fallback={<span>Prem Jones</span>}>
+              <LazySignature
+                text="Prem Jones"
+                fontSize={18}
+                duration={0.85}
+                className="creditSig"
+                inView
+                loop
+              />
+            </React.Suspense>
+          ) : (
+            <span>Prem Jones</span>
+          )}
         </p>
       </div>
     </div>

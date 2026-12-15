@@ -50,10 +50,21 @@ export default {
           if (context.server) {
             return html.replace("<html ", '<html data-exchange="online" ');
           }
-          return html.replace(
-            /<link rel="stylesheet"([^>]*href="([^"]+)")[^>]*>/g,
-            '<link rel="preload" as="style"$1 onload="this.onload=null;this.rel=\'stylesheet\'" /><noscript><link rel="stylesheet"$1 /></noscript>',
-          );
+          const fontPreloads = Object.keys(context.bundle || {})
+            .filter((f) =>
+              /cormorant-garamond-latin-500-(normal|italic).*\.woff2$/.test(f),
+            )
+            .map(
+              (f) =>
+                `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${f}" />`,
+            )
+            .join("");
+          return html
+            .replace(
+              /<link rel="stylesheet"([^>]*href="([^"]+)")[^>]*>/g,
+              '<link rel="preload" as="style"$1 onload="this.onload=null;this.rel=\'stylesheet\'" /><noscript><link rel="stylesheet"$1 /></noscript>',
+            )
+            .replace("</head>", `${fontPreloads}</head>`);
         },
       },
     },
