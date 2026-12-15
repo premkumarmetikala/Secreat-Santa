@@ -8,6 +8,9 @@ const Friends = React.lazy(() =>
 const FestiveModal = React.lazy(() =>
   import("./modal").then((m) => ({ default: m.FestiveModal })),
 );
+const GiftPicks = React.lazy(() =>
+  import("./gifts").then((m) => ({ default: m.GiftPicks })),
+);
 import { createRoot } from "react-dom/client";
 import {
   History,
@@ -354,6 +357,9 @@ function PlayerTools({ modal, g }) {
     <div className="row tools">
       <button onClick={() => modal("My wishlist")}>
         <Heart /> My wishlist
+      </button>
+      <button onClick={() => modal("Gift picks")}>
+        <Sparkles /> Gift picks
       </button>
       <button onClick={() => modal("Inbox")}>
         <Mail /> Inbox ({g.messages.length})
@@ -1062,6 +1068,12 @@ function App() {
                 </Action>
               </div>
             </>
+          ) : modal === "Gift picks" ? (
+            <GiftPicks
+              budget={g?.budget}
+              recipient={g?.recipient?.name}
+              wish={g?.recipient?.wish}
+            />
           ) : modal === "Inbox" ? (
             g.messages.length ? (
               g.messages.map((m, i) => (

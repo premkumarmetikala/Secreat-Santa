@@ -51,7 +51,10 @@ export function FestiveModal({
           }}
         >
           <motion.div
-            className={"sheet" + (organizer ? " teamSheet" : "")}
+            className={
+              "sheet" +
+              (organizer ? " teamSheet" : title === "Gift picks" ? " giftSheet" : "")
+            }
             initial={
               sheetMode
                 ? { opacity: 0, y: reduced ? 0 : isMobile ? 48 : 25 }

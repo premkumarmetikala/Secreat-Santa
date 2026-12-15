@@ -3353,3 +3353,344 @@ body .organizer .money :is(input, select):focus {
   font-size: 13px;
   font-weight: 550;
 }
+.sheet.giftSheet {
+  width: min(520px, 92vw);
+}
+.giftPicker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.giftMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #e9dcc9b8;
+}
+.giftMeta small {
+  font-size: 11px;
+  opacity: 0.72;
+}
+.giftGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.giftTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.giftTile:hover {
+  transform: translateY(-2px);
+}
+.giftTrigger {
+  position: relative;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 22px;
+}
+.giftMatch {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #fff9ec;
+  color: #8c5a10;
+  box-shadow: 0 2px 6px #00000033;
+}
+.pal-lavender {
+  --g1: #b8acff;
+  --g2: #7667e8;
+  --rib: #d2cbff9e;
+  --bow: #c3b7ff;
+  --sh: #6a5be04d;
+}
+.pal-coral {
+  --g1: #ffaa96;
+  --g2: #eb6a58;
+  --rib: #ffd6cc99;
+  --bow: #ffc1b3;
+  --sh: #e35c4a47;
+}
+.pal-mint {
+  --g1: #a3df69;
+  --g2: #4aa32e;
+  --rib: #d9f8b899;
+  --bow: #c3f194;
+  --sh: #469d2c47;
+}
+.pal-sky {
+  --g1: #93c4ff;
+  --g2: #4d7df4;
+  --rib: #d1e6ff99;
+  --bow: #b8d7ff;
+  --sh: #4775ee47;
+}
+.pal-amber {
+  --g1: #ffd485;
+  --g2: #e38c34;
+  --rib: #ffebc299;
+  --bow: #ffdfa0;
+  --sh: #dc812b47;
+}
+.pal-rose {
+  --g1: #f8a3eb;
+  --g2: #cf56c1;
+  --rib: #ffd6fa99;
+  --bow: #ffbff6;
+  --sh: #c54cb747;
+}
+.pouchVisual,
+.boxVisual {
+  position: relative;
+  height: 132px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--g1), var(--g2));
+  box-shadow:
+    0 10px 22px var(--sh),
+    inset 0 1.5px 2px #ffffffa6,
+    inset 0 -3px 6px #00000024;
+}
+.pouchVisual {
+  overflow: visible;
+  margin-top: 10px;
+  height: 122px;
+}
+.pouchFlap {
+  position: absolute;
+  top: -12px;
+  left: 16px;
+  right: 16px;
+  height: 22px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(180deg, var(--g1), var(--g2));
+  opacity: 0.72;
+  filter: brightness(1.06);
+}
+.pouchCard {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: -6px;
+  height: 76px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffdf9, #f4ece0);
+  box-shadow:
+    0 3px 10px #00000026,
+    inset 0 1px 0 #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 8px 16px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.giftTile:hover .pouchCard,
+.giftTile.isOpen .pouchCard {
+  transform: translateY(-7px);
+}
+.pouchEmoji,
+.boxEmoji {
+  font-size: 20px;
+  line-height: 1;
+}
+.pouchTitle,
+.boxTitle {
+  font-size: 12px;
+  font-weight: 650;
+  color: #241b14;
+  text-align: center;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.pouchFront {
+  position: absolute;
+  inset: 44px 0 0;
+  border-radius: 10px 10px 22px 22px;
+  background: linear-gradient(165deg, var(--g1), var(--g2));
+  box-shadow:
+    0 -3px 10px #00000022,
+    inset 0 1.5px 2px #ffffff99,
+    inset 0 -3px 6px #00000024;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 10px 12px;
+}
+.pat-dots::before,
+.pat-hearts::before,
+.pat-stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  pointer-events: none;
+}
+.pat-dots::before {
+  background-image: radial-gradient(#ffffff 1.6px, transparent 1.6px);
+  background-size: 14px 14px;
+}
+.pat-hearts::before {
+  background-image: radial-gradient(#fff6f6 2px, transparent 2px);
+  background-size: 16px 16px;
+}
+.pat-stars::before {
+  background-image:
+    radial-gradient(#ffffff 1.4px, transparent 1.4px),
+    radial-gradient(#ffffff 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: 0 0, 9px 9px;
+}
+.ribbonH,
+.ribbonV {
+  position: absolute;
+  background: var(--rib);
+  backdrop-filter: blur(2px);
+  box-shadow: inset 0 1px 1px #ffffff88;
+}
+.ribbonH {
+  left: 0;
+  right: 0;
+  top: 46%;
+  height: 12px;
+  transform: translateY(-50%);
+}
+.ribbonV {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 12px;
+  transform: translateX(-50%);
+}
+.bow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 34px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.bow span {
+  position: absolute;
+  top: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50% 50% 20% 50%;
+  background: var(--bow);
+  box-shadow:
+    0 2px 5px #00000026,
+    inset 0 1px 1px #ffffffad;
+}
+.bow span:first-child {
+  left: 0;
+  transform: rotate(-16deg);
+}
+.bow span:nth-child(2) {
+  right: 0;
+  border-radius: 50% 50% 50% 20%;
+  transform: rotate(16deg);
+}
+.bow i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  background: var(--bow);
+  box-shadow:
+    0 1px 3px #00000033,
+    inset 0 1px 1px #ffffffcc;
+}
+.boxLabel {
+  position: relative;
+  z-index: 2;
+  margin: 10px 10px 0;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: #ffffffd9;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px #0000001a;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+}
+.boxLabel .boxTitle {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.boxVisual .giftPrice {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 2;
+}
+.giftPrice {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fffdf8;
+  background: #ffffff38;
+  border: 1px solid #ffffff52;
+  box-shadow: inset 0 1px 0 #ffffff66;
+}
+.giftStores {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.giftStores a {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  color: #fff6e6;
+  background: #ffffff14;
+  border: 1px solid #ffffff29;
+  transition: background 0.16s ease;
+}
+.giftStores a:hover {
+  background: #ffffff24;
+}
+@media (max-width: 420px) {
+  .giftGrid {
+    gap: 10px;
+  }
+  .pouchVisual {
+    height: 114px;
+  }
+  .boxVisual {
+    height: 124px;
+  }
+}
