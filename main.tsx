@@ -35,7 +35,6 @@ import {
 import { Action } from "./button";
 import { Film, Journey, Pill, Swash } from "./cinema";
 import { Snowflake, ArrowRight, Pointer } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
 import "./style.css";
 type Invite = { name: string; email: string; ticket?: string };
 type Game = {
@@ -121,7 +120,9 @@ async function auth() {
           /^http:\/\/([0-9]+\.){3}[0-9]+:[0-9]+$/.test(x),
       );
     client = url
-      ? createClient(url, pub, { auth: { detectSessionInUrl: false } })
+      ? (await import("@supabase/supabase-js")).createClient(url, pub, {
+          auth: { detectSessionInUrl: false },
+        })
       : null;
   }
   if (client) {
