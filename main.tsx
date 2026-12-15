@@ -213,12 +213,14 @@ function FrostedCard({ children }) {
 function ParticipantAvatar({ name, i, you, managed }) {
   return (
     <div className="avatar">
-      <div aria-hidden="true" style={{ animationDelay: -i * 0.4 + "s" }}>
+      <div aria-hidden="true">
         {name.slice(0, 1).toUpperCase()}
         {(!managed || you) && <b>✓</b>}
       </div>
-      {name}
-      {you && name !== "You" ? " (you)" : ""}
+      <span className="avatarName">
+        {name}
+        {you && name !== "You" ? " (you)" : ""}
+      </span>
       {!managed && <small>{!i ? "Host · Ready" : "Ready"}</small>}
     </div>
   );
@@ -382,32 +384,51 @@ function ChristmasLoader({
 function PlayerTools({ modal, g }) {
   return (
     <div className="row tools">
-      <button onClick={() => modal("My wishlist")}>
-        <Heart /> My wishlist
+      <button
+        type="button"
+        className={!g.wish ? "needsWish" : undefined}
+        onClick={() => modal("My wishlist")}
+      >
+        <Heart />
+        {g.wish ? "My wishlist" : "Add wishlist"}
       </button>
-      <button onClick={() => modal("Gift picks")}>
+      <button type="button" onClick={() => modal("Gift picks")}>
         <Sparkles /> Gift picks
       </button>
-      <button onClick={() => modal("Inbox")}>
+      <button
+        type="button"
+        className={g.messages.length > 0 ? "hasNotes" : undefined}
+        onClick={() => modal("Inbox")}
+      >
         <Mail /> Inbox ({g.messages.length})
       </button>
     </div>
   );
 }
-function SecretRevealCard({ g, modal }) {
+function SecretRevealCard({ g, modal, save, busy, finale }) {
   return (
     <FrostedCard>
-      <p>You’re gifting to</p>
-      <h2>{g.recipient.name}</h2>
-      <div className="paper">
-        <strong>Gift ideas</strong>
-        <p>{g.recipient.wish || "No wishes yet. A surprise works too!"}</p>
+      <small className="eyebrow">
+        <Gift size={14} /> Your secret match
+      </small>
+      <div className="matchSpotlight">
+        <p className="matchLabel">You’re gifting to</p>
+        <h2>{g.recipient.name}</h2>
       </div>
       <Details g={g} />
+      <div className="paper">
+        <strong>{g.recipient.name}’s wishlist</strong>
+        <p>{g.recipient.wish || "No wishes yet. A thoughtful surprise works too!"}</p>
+      </div>
+      <div className="missionProgress">
+        <small className="progressLabel">Gift progress</small>
+        <GiftProgressTracker step={g.step || 0} save={save} busy={busy} />
+      </div>
       <Action priority="secondary" onClick={() => modal("Send a secret note")}>
         <Mail /> Send a secret note
       </Action>
       <PlayerTools modal={modal} g={g} />
+      {finale}
     </FrostedCard>
   );
 }
@@ -869,6 +890,7 @@ function App() {
                     claim,
                     busy,
                     last: personal,
+                    hasSaved: saved.length > 0,
                     locked: invited,
                   }}
                 />
@@ -962,6 +984,9 @@ function App() {
                   <SecretRevealCard
                     g={g}
                     modal={M}
+                    save={(value) => act("progress", { value })}
+                    busy={busy}
+                    finale={finale}
                   />
                 )}
                 {["draw", "finale", "end"].includes(screen) && (

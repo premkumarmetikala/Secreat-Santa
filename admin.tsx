@@ -406,11 +406,53 @@ export function Admin({ request, day, future, initial }) {
     });
   }
   const [copied, setCopied] = state("");
+  const [bulkOpen, setBulkOpen] = state(false);
+  const [bulkText, setBulkText] = state("");
+  const [gameFilter, setGameFilter] = state("");
+  const [playerFilter, setPlayerFilter] = state<"all" | "pending" | "opened">("all");
+  const [confirmReplace, setConfirmReplace] = state<number | null>(null);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(""), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
+  function formatDate(d: string) {
+    if (!d) return "";
+    const parsed = new Date(d + "T00:00");
+    if (Number.isNaN(parsed.getTime())) return d;
+    return parsed.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  }
+  function addBulkPlayers() {
+    const lines = bulkText
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) {
+      setBulkOpen(false);
+      return;
+    }
+    const parsed = lines.map((line) => {
+      const parts = line.split(/[,;\t]+/).map((s) => s.trim());
+      if (parts.length >= 2 && /@/.test(parts[1])) {
+        return { name: parts[0].slice(0, 40), email: parts[1].slice(0, 200) };
+      }
+      const match = line.match(/^(.+?)\s+<([^>]+@[^>]+)>$/);
+      if (match) {
+        return { name: match[1].trim().slice(0, 40), email: match[2].trim().slice(0, 200) };
+      }
+      return { name: parts[0].slice(0, 40), email: "" };
+    });
+    const existing = players.filter((p) => p.name.trim() || p.email.trim());
+    const next = [...existing, ...parsed].slice(0, 100);
+    mark(true);
+    edit(next);
+    setBulkText("");
+    setBulkOpen(false);
+  }
   function copy(value) {
     fail("");
     tell("");
@@ -423,76 +465,117 @@ export function Admin({ request, day, future, initial }) {
   function link(p) {
     return (lan || location.origin) + location.pathname + "#invite=" + p.ticket;
   }
+  const readyCount = players.filter((p) => p.name.trim()).length;
   const roster = (
-    <>
-      <div className="row">
-        <b>Players · {players.length}</b>
-        <button
-          type="button"
-          className="addPlayer"
-          disabled={busy || players.length >= 100}
-          onClick={() => {
-            mark(true);
-            edit([...players, { name: "", email: "" }]);
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLInputElement>(
-                  '[aria-label="Player ' + (players.length + 1) + ' name"]',
-                )
-                ?.focus(),
-            );
-          }}
-        >
-          <Plus size={16} /> Add player
-        </button>
-      </div>
-      <small>
-        Include yourself to play. You need at least three names to draw.
-      </small>
-      {players.map((x, i) => (
-        <div key={i} className="row playerInputs">
-          {["name", "email"].map((k) => (
-            <input
-              aria-label={"Player " + (i + 1) + " " + k}
-              key={k}
-              data-player-field={k}
-              required={k === "name"}
-              type={k === "name" ? "text" : "email"}
-              value={x[k] || ""}
-              placeholder={k === "name" ? "Name" : "Email (optional)"}
-              maxLength={k === "name" ? 40 : 200}
-              onChange={(e) =>
-                edit(
-                  players.map((p, j) =>
-                    i === j ? { ...p, [k]: e.target.value } : p,
-                  ),
-                )
-              }
-            />
-          ))}
+    <div className="adminSection">
+      <div className="row rosterHead">
+        <div>
+          <b>Participants · {players.length}</b>
+          <small className="rosterSub">
+            {readyCount < 3
+              ? `Add ${3 - readyCount} more ${3 - readyCount === 1 ? "person" : "people"} to draw`
+              : "Ready to draw · include yourself if playing"}
+          </small>
+        </div>
+        <div className="row adminQuickTools">
           <button
             type="button"
-            aria-label={"Remove player " + (i + 1)}
-            disabled={busy}
+            className="miniPillBtn"
+            disabled={busy || players.length >= 100}
+            onClick={() => setBulkOpen((v) => !v)}
+          >
+            {bulkOpen ? "Close paste" : "Paste list"}
+          </button>
+          <button
+            type="button"
+            className="miniPillBtn isAccent"
+            disabled={busy || players.length >= 100}
             onClick={() => {
               mark(true);
-              edit(players.filter((_, j) => i !== j));
-              requestAnimationFrame(() => {
-                const names = document.querySelectorAll<HTMLInputElement>(
-                  "[data-player-field=name]",
-                );
-                const next =
-                  names[Math.min(i, names.length - 1)] ??
-                  document.querySelector<HTMLButtonElement>(".addPlayer");
-                next?.focus();
-              });
+              edit([...players, { name: "", email: "" }]);
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLInputElement>(
+                    '[aria-label="Player ' + (players.length + 1) + ' name"]',
+                  )
+                  ?.focus(),
+              );
             }}
           >
-            <Trash2 size={16} />
+            <Plus size={14} /> Add
           </button>
         </div>
-      ))}
-    </>
+      </div>
+      {bulkOpen && (
+        <div className="bulkPasteBox">
+          <textarea
+            aria-label="Paste participants"
+            value={bulkText}
+            onChange={(e) => setBulkText(e.target.value)}
+            placeholder={"Maya, maya@company.com\nRavi, ravi@company.com\nNoah"}
+            rows={3}
+          />
+          <div className="row bulkPasteActions">
+            <small>One per line. Email optional.</small>
+            <button
+              type="button"
+              className="miniPillBtn isAccent"
+              onClick={addBulkPlayers}
+            >
+              Add to roster
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="rosterRows">
+        {players.map((x, i) => (
+          <div key={i} className="row playerInputs">
+            <span className="rowIndex tabular" aria-hidden="true">
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            {["name", "email"].map((k) => (
+              <input
+                aria-label={"Player " + (i + 1) + " " + k}
+                key={k}
+                data-player-field={k}
+                required={k === "name"}
+                type={k === "name" ? "text" : "email"}
+                value={x[k] || ""}
+                placeholder={k === "name" ? "Name" : "Email (optional)"}
+                maxLength={k === "name" ? 40 : 200}
+                onChange={(e) =>
+                  edit(
+                    players.map((p, j) =>
+                      i === j ? { ...p, [k]: e.target.value } : p,
+                    ),
+                  )
+                }
+              />
+            ))}
+            <button
+              type="button"
+              aria-label={"Remove player " + (i + 1)}
+              disabled={busy}
+              onClick={() => {
+                mark(true);
+                edit(players.filter((_, j) => i !== j));
+                requestAnimationFrame(() => {
+                  const names = document.querySelectorAll<HTMLInputElement>(
+                    "[data-player-field=name]",
+                  );
+                  const next =
+                    names[Math.min(i, names.length - 1)] ??
+                    document.querySelector<HTMLButtonElement>(".miniPillBtn.isAccent");
+                  next?.focus();
+                });
+              }}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
   );
   const remaining =
     game?.players.filter((p) => !p.claimed && p.email && !p.sent) || [];
@@ -793,7 +876,10 @@ export function Admin({ request, day, future, initial }) {
       ) : mode === "games" ? (
         <>
           <div className="row adminHeader">
-            <span className="orgBadge">{company || email || "Organizer"}</span>
+            <div className="orgIdentity">
+              <span className="orgLabel">Organizer</span>
+              <span className="orgName">{company || email || "Workspace"}</span>
+            </div>
             <button
               className="signOutBtn"
               disabled={busy}
@@ -823,10 +909,30 @@ export function Admin({ request, day, future, initial }) {
               Sign out
             </button>
           </div>
-          <Action priority="primary" disabled={busy} onClick={newExchange}>
-            <Plus />
-            Create exchange
-          </Action>
+          <div className="row adminDashboardBar">
+            <span className="adminCount tabular">
+              {games.length} {games.length === 1 ? "exchange" : "exchanges"}
+            </span>
+            <Action
+              priority="primary"
+              className="compactAction"
+              disabled={busy}
+              onClick={newExchange}
+            >
+              <Plus size={16} />
+              Create exchange
+            </Action>
+          </div>
+          {games.length >= 4 && (
+            <input
+              type="search"
+              className="adminSearch"
+              aria-label="Filter exchanges"
+              placeholder="Filter exchanges…"
+              value={gameFilter}
+              onChange={(e) => setGameFilter(e.target.value)}
+            />
+          )}
           {games.length === 0 ? (
             <div className="emptyState">
               <Snowflake size={22} aria-hidden="true" />
@@ -835,31 +941,38 @@ export function Admin({ request, day, future, initial }) {
             </div>
           ) : (
             <div className="exchangeListAdmin">
-              {games.map((g) => (
-                <button
-                  className="entry exchangeCard"
-                  key={g.code}
-                  onClick={() => updateGame(g.code)}
-                  disabled={busy}
-                >
-                  <div className="exchangeCardBody">
-                    <div className="exchangeCardTop">
-                      <strong>{g.title}</strong>
-                      <span
-                        className={
-                          "statusPill " + (g.locked ? "isDrawn" : "isDraft")
-                        }
-                      >
-                        {g.locked ? "Drawn" : "Draft"}
-                      </span>
+              {games
+                .filter(
+                  (g) =>
+                    !gameFilter.trim() ||
+                    g.title.toLowerCase().includes(gameFilter.trim().toLowerCase()),
+                )
+                .map((g) => (
+                  <button
+                    className="entry exchangeCard"
+                    key={g.code}
+                    onClick={() => updateGame(g.code)}
+                    disabled={busy}
+                  >
+                    <div className="exchangeCardBody">
+                      <div className="exchangeCardTop">
+                        <strong>{g.title}</strong>
+                        <span
+                          className={
+                            "statusTag " + (g.locked ? "isDrawn" : "isDraft")
+                          }
+                        >
+                          <i aria-hidden="true" />
+                          {g.locked ? "Drawn" : "Draft"}
+                        </span>
+                      </div>
+                      <small className="tabular">
+                        {g.count} players · {formatDate(g.date)}
+                      </small>
                     </div>
-                    <small>
-                      {g.count} players · {g.date}
-                    </small>
-                  </div>
-                  <ChevronRight size={16} className="entryArrow" aria-hidden="true" />
-                </button>
-              ))}
+                    <ChevronRight size={16} className="entryArrow" aria-hidden="true" />
+                  </button>
+                ))}
             </div>
           )}
         </>
@@ -880,60 +993,62 @@ export function Admin({ request, day, future, initial }) {
           </button>
           {mode === "new" ? (
             <form onChange={() => mark(true)} onSubmit={create}>
-              <label>
-                Exchange name
-                <input
-                  name="title"
-                  pattern={".*\\S.*"}
-                  required
-                  maxLength={60}
-                  placeholder="Christmas crew"
-                />
-              </label>
-              <label>
-                Company or group
-                <input
-                  name="company"
-                  autoComplete="organization"
-                  pattern={".*\\S.*"}
-                  required
-                  maxLength={60}
-                  defaultValue={company}
-                />
-              </label>
-              <div className="fields">
-                <div className="budgetField">
-                  <label htmlFor="exchangeBudget">Gift budget</label>
-                  <div className="money">
-                    <select aria-label="Currency" name="currency">
-                      {["₹", "$", "€", "£"].map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </select>
-                    <input
-                      inputMode="decimal"
-                      step="0.01"
-                      aria-label="Gift budget"
-                      placeholder="Amount"
-                      id="exchangeBudget"
-                      name="amount"
-                      type="number"
-                      required
-                      min="0.01"
-                      max="100000000"
-                    />
-                  </div>
-                </div>
+              <div className="adminSection">
                 <label>
-                  Exchange date
+                  Exchange name
                   <input
-                    name="date"
-                    type="date"
-                    min={day()}
-                    defaultValue={future}
+                    name="title"
+                    pattern={".*\\S.*"}
                     required
+                    maxLength={60}
+                    placeholder="Christmas crew"
                   />
                 </label>
+                <label>
+                  Company or group
+                  <input
+                    name="company"
+                    autoComplete="organization"
+                    pattern={".*\\S.*"}
+                    required
+                    maxLength={60}
+                    defaultValue={company}
+                  />
+                </label>
+                <div className="fields">
+                  <div className="budgetField">
+                    <label htmlFor="exchangeBudget">Gift budget</label>
+                    <div className="money">
+                      <select aria-label="Currency" name="currency">
+                        {["₹", "$", "€", "£"].map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                      <input
+                        inputMode="decimal"
+                        step="0.01"
+                        aria-label="Gift budget"
+                        placeholder="Amount"
+                        id="exchangeBudget"
+                        name="amount"
+                        type="number"
+                        required
+                        min="0.01"
+                        max="100000000"
+                      />
+                    </div>
+                  </div>
+                  <label>
+                    Exchange date
+                    <input
+                      name="date"
+                      type="date"
+                      min={day()}
+                      defaultValue={future}
+                      required
+                    />
+                  </label>
+                </div>
               </div>
               {roster}
               <Action loading={busy} loadingLabel="Saving exchange…" priority="primary">
@@ -942,21 +1057,19 @@ export function Admin({ request, day, future, initial }) {
             </form>
           ) : (
             <>
-              <div className="summaryBar">
-                <span className={"statusPill " + (game.locked ? "isDrawn" : "isDraft")}>
+              <div className="summaryStrip">
+                <span className={"statusTag " + (game.locked ? "isDrawn" : "isDraft")}>
+                  <i aria-hidden="true" />
                   {game.locked ? "Matches drawn" : "Draft"}
                 </span>
-                <span className="summaryPill">{game.budget}</span>
-                <span className="summaryPill">
-                  {new Date(game.date + "T00:00").toLocaleDateString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </span>
+                <span className="summaryDot" aria-hidden="true">·</span>
+                <span className="summaryMeta">{game.budget}</span>
+                <span className="summaryDot" aria-hidden="true">·</span>
+                <span className="summaryMeta tabular">{formatDate(game.date)}</span>
               </div>
               {confirm === "delete" ? (
                 <form
+                  className="confirmCard isDanger"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const field = e.currentTarget.elements.namedItem(
@@ -977,40 +1090,57 @@ export function Admin({ request, day, future, initial }) {
                     );
                   }}
                 >
+                  <h3>Delete exchange</h3>
                   <label>
                     Type “{game.title}” to permanently delete this game and all
                     matches.
                     <input name="confirm" required />
                   </label>
-                  <Action
-                    priority="destructive"
-                    loading={busy}
-                    loadingLabel="Deleting…"
-                  >
-                    Delete permanently
-                  </Action>
-                  <button type="button" onClick={() => ask("")}>
-                    Cancel
-                  </button>
+                  <div className="confirmActions">
+                    <button
+                      type="button"
+                      className="btn supporting"
+                      onClick={() => ask("")}
+                    >
+                      Cancel
+                    </button>
+                    <Action
+                      priority="destructive"
+                      loading={busy}
+                      loadingLabel="Deleting…"
+                    >
+                      Delete permanently
+                    </Action>
+                  </div>
                 </form>
               ) : confirm === "lock" ? (
-                <>
+                <div className="confirmCard">
+                  <h3>Lock roster and draw names?</h3>
                   <p>
-                    Draw for {players.length} players? Names and matches will be
-                    locked. Each invitation can be claimed once.
+                    Draw for {players.length} players. Names and matches will be
+                    locked, and each invitation can be claimed once.
                   </p>
-                  <Action
-                    priority="primary"
-                    loading={busy}
-                    loadingLabel="Drawing names…"
-                    onClick={() => update("launch", { players, title: titleEdit, rev: game.rev })}
-                  >
-                    Lock and draw
-                  </Action>
-                  <button onClick={() => ask("")}>Cancel</button>
-                </>
+                  <div className="confirmActions">
+                    <button
+                      type="button"
+                      className="btn supporting"
+                      onClick={() => ask("")}
+                    >
+                      Cancel
+                    </button>
+                    <Action
+                      priority="primary"
+                      loading={busy}
+                      loadingLabel="Drawing names…"
+                      onClick={() => update("launch", { players, title: titleEdit, rev: game.rev })}
+                    >
+                      Lock and draw
+                    </Action>
+                  </div>
+                </div>
               ) : confirm === "edit" ? (
                 <form
+                  className="confirmCard"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!validateRoster(e.currentTarget)) return;
@@ -1021,6 +1151,7 @@ export function Admin({ request, day, future, initial }) {
                     );
                   }}
                 >
+                  <h3>Edit names</h3>
                   <label>
                     Game name
                     <input
@@ -1033,6 +1164,9 @@ export function Admin({ request, day, future, initial }) {
                   </label>
                   {players.map((p, i) => (
                     <div className="row playerRow" key={i}>
+                      <span className="rowIndex tabular" aria-hidden="true">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
                       <input
                         placeholder={`Player ${i + 1}`}
                         value={p.name}
@@ -1049,37 +1183,50 @@ export function Admin({ request, day, future, initial }) {
                       />
                     </div>
                   ))}
-                  <Action
-                    priority="primary"
-                    loading={busy}
-                    loadingLabel="Saving changes…"
-                  >
-                    Save changes
-                  </Action>
-                  <button type="button" onClick={() => ask("")}>
-                    Cancel
-                  </button>
+                  <div className="confirmActions">
+                    <button
+                      type="button"
+                      className="btn supporting"
+                      onClick={() => ask("")}
+                    >
+                      Cancel
+                    </button>
+                    <Action
+                      priority="primary"
+                      loading={busy}
+                      loadingLabel="Saving changes…"
+                    >
+                      Save changes
+                    </Action>
+                  </div>
                 </form>
               ) : confirm === "reset" ? (
-                <>
+                <div className="confirmCard isDanger">
+                  <h3>Reset draw?</h3>
                   <p>
                     Resetting clears all drawn matches and invite links so you
-                    can add, remove, or edit players. Reset now?
+                    can add, remove, or edit players.
                   </p>
-                  <Action
-                    priority="destructive"
-                    loading={busy}
-                    loadingLabel="Resetting…"
-                    onClick={() =>
-                      update("reset", { rev: game.rev }, "Game reset.")
-                    }
-                  >
-                    Confirm reset
-                  </Action>
-                  <button type="button" onClick={() => ask("")}>
-                    Cancel
-                  </button>
-                </>
+                  <div className="confirmActions">
+                    <button
+                      type="button"
+                      className="btn supporting"
+                      onClick={() => ask("")}
+                    >
+                      Cancel
+                    </button>
+                    <Action
+                      priority="destructive"
+                      loading={busy}
+                      loadingLabel="Resetting…"
+                      onClick={() =>
+                        update("reset", { rev: game.rev }, "Game reset.")
+                      }
+                    >
+                      Confirm reset
+                    </Action>
+                  </div>
+                </div>
               ) : !game.locked ? (
                 <form
                   onChange={() => mark(true)}
@@ -1100,174 +1247,281 @@ export function Admin({ request, day, future, initial }) {
                       );
                   }}
                 >
-                  <label>
-                    Game name
-                    <input
-                      value={titleEdit}
-                      onChange={(e) => {
-                        setTitleEdit(e.target.value);
-                        mark(true);
-                      }}
-                      pattern={".*\\S.*"}
-                      maxLength={60}
-                      required
-                    />
-                  </label>
+                  <div className="adminSection">
+                    <label>
+                      Game name
+                      <input
+                        value={titleEdit}
+                        onChange={(e) => {
+                          setTitleEdit(e.target.value);
+                          mark(true);
+                        }}
+                        pattern={".*\\S.*"}
+                        maxLength={60}
+                        required
+                      />
+                    </label>
+                  </div>
                   {roster}
-                  <Action
-                    priority="secondary"
-                    className="saveDraft"
-                    disabled={busy || !dirty}
-                  >
-                    Save changes
-                  </Action>
-                  <Action
-                    value="lock"
-                    priority="primary"
-                    disabled={
-                      busy ||
-                      players.length < 3 ||
-                      players.some((p) => !p.name.trim())
-                    }
-                  >
-                    <Lock />
-                    Draw names
-                  </Action>
+                  <div className="adminActionRow">
+                    <Action
+                      priority="secondary"
+                      className="saveDraft"
+                      disabled={busy || !dirty}
+                    >
+                      Save changes
+                    </Action>
+                    <Action
+                      value="lock"
+                      priority="primary"
+                      disabled={
+                        busy ||
+                        players.length < 3 ||
+                        players.some((p) => !p.name.trim())
+                      }
+                    >
+                      <Lock size={16} />
+                      Draw names
+                    </Action>
+                  </div>
                 </form>
               ) : (
                 <>
-                  <div className="row">
-                    <b>
-                      {game.players.filter((p) => p.claimed).length} of{" "}
-                      {game.players.length} opened
-                    </b>
-                    <button
-                      aria-label="Refresh status"
-                      disabled={busy}
-                      onClick={() => updateGame(game.code)}
-                    >
-                      <RefreshCw size={17} />
-                    </button>
-                  </div>
-                  {!game.mail ? (
-                    <small>
-                      Share each private link or code with its owner. Email is
-                      unavailable.
-                    </small>
-                  ) : (
-                    remaining.length > 0 && (
-                      <Action
-                        priority="primary"
-                        loading={busy}
-                        loadingLabel="Sending invitations…"
-                        onClick={() =>
-                          task(async () => {
-                            let sent = 0;
-                            for (const p of remaining) {
-                              const g = await post({
-                                op: "mail",
-                                code: game.code,
-                                index: game.players.indexOf(p),
-                                ticket: p.ticket,
-                              });
-                              view(g);
-                              tell(++sent + " accepted for sending");
-                            }
-                          })
-                        }
-                      >
-                        <Mail />
-                        Email {remaining.length} invitations
-                      </Action>
-                    )
-                  )}
-                  {game.players.map((p, i) => (
-                    <div
-                      className="entry"
-                      role="group"
-                      aria-label={p.name}
-                      key={p.name}
-                    >
-                      <div className="row">
-                        <b>{p.name}</b>
-                        <small>
-                          {p.claimed
-                            ? ["Opened", "Purchased", "Wrapped", "Ready"][
-                                p.step || 0
-                              ]
-                            : p.sent
-                              ? "Email accepted"
-                              : "Unopened"}
-                        </small>
-                      </div>
-                      {p.email && <small>{p.email}</small>}
-                      {p.ticket && (
-                        <>
-                          <button
-                            className="code"
-                            aria-label={"Copy code for " + p.name}
-                            onClick={() => copy(p.ticket)}
-                          >
-                            {copied === p.ticket ? (
-                              <span role="status" className="copied">
-                                Copied
-                              </span>
-                            ) : (
-                              <Copy size={14} />
-                            )}
-                            {p.ticket.match(/.{4}/g).join(" ")}
-                          </button>
-                          <div className="row inviteActions">
-                            <button
-                              aria-label={"Copy link for " + p.name}
-                              onClick={() => copy(link(p))}
-                            >
-                              <Link2 size={15} />
-                              {copied === link(p) ? (
-                                <span role="status" className="copied">
-                                  Copied
-                                </span>
-                              ) : (
-                                "Copy link"
+                  {(() => {
+                    const openedCount = game.players.filter((p) => p.claimed).length;
+                    const unclaimed = game.players.filter((p) => p.ticket);
+                    const pct = Math.round(
+                      (openedCount / Math.max(1, game.players.length)) * 100,
+                    );
+                    const visiblePlayers = game.players.filter((p) =>
+                      playerFilter === "pending"
+                        ? !p.claimed
+                        : playerFilter === "opened"
+                          ? p.claimed
+                          : true,
+                    );
+                    return (
+                      <>
+                        <div className="adminStatusBlock">
+                          <div className="row">
+                            <div className="statusMetric">
+                              <b className="tabular">
+                                {openedCount} of {game.players.length} opened
+                              </b>
+                              <small className="tabular">
+                                {pct === 100 ? "Everyone is in" : `${pct}% claimed`}
+                              </small>
+                            </div>
+                            <div className="row adminQuickTools">
+                              {unclaimed.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="miniPillBtn"
+                                  onClick={() =>
+                                    copy(
+                                      unclaimed
+                                        .map((p) => `${p.name}: ${link(p)}`)
+                                        .join("\n"),
+                                    )
+                                  }
+                                >
+                                  <Copy size={13} />
+                                  {copied.includes("\n")
+                                    ? "Copied all"
+                                    : "Copy all links"}
+                                </button>
                               )}
-                            </button>
-                            {game.mail && p.email && (
                               <button
+                                aria-label="Refresh status"
+                                className="miniIconBtn"
                                 disabled={busy}
-                                onClick={() =>
-                                  update(
-                                    "mail",
-                                    { index: i, ticket: p.ticket },
-                                    "Accepted for sending",
-                                  )
-                                }
+                                onClick={() => updateGame(game.code)}
                               >
-                                <Mail size={15} />
-                                {p.sent ? "Resend" : "Email"}
+                                <RefreshCw size={14} />
                               </button>
-                            )}
-                            <button
-                              disabled={busy}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    "Replace this code? The old link will stop working.",
-                                  )
-                                )
-                                  update(
-                                    "rotate",
-                                    { index: i, ticket: p.ticket },
-                                    "New invitation created.",
-                                  );
-                              }}
-                            >
-                              Replace link
-                            </button>
+                            </div>
                           </div>
-                        </>
-                      )}
-                    </div>
-                  ))}
+                          <div className="adminProgressTrack" aria-hidden="true">
+                            <div
+                              className="adminProgressFill"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                        {!game.mail ? (
+                          <small className="subtleHint">
+                            Share each private link or code with its owner.
+                          </small>
+                        ) : (
+                          remaining.length > 0 && (
+                            <Action
+                              priority="primary"
+                              loading={busy}
+                              loadingLabel="Sending invitations…"
+                              onClick={() =>
+                                task(async () => {
+                                  let sent = 0;
+                                  for (const p of remaining) {
+                                    const g = await post({
+                                      op: "mail",
+                                      code: game.code,
+                                      index: game.players.indexOf(p),
+                                      ticket: p.ticket,
+                                    });
+                                    view(g);
+                                    tell(++sent + " accepted for sending");
+                                  }
+                                })
+                              }
+                            >
+                              <Mail />
+                              Email {remaining.length} invitations
+                            </Action>
+                          )
+                        )}
+                        {game.players.length >= 5 && (
+                          <div className="segmentedFilter" role="tablist" aria-label="Filter players">
+                            {(
+                              [
+                                ["all", `All (${game.players.length})`],
+                                ["pending", `Unopened (${game.players.length - openedCount})`],
+                                ["opened", `Opened (${openedCount})`],
+                              ] as const
+                            ).map(([id, label]) => (
+                              <button
+                                key={id}
+                                type="button"
+                                role="tab"
+                                aria-selected={playerFilter === id}
+                                className={playerFilter === id ? "isActive" : ""}
+                                onClick={() => setPlayerFilter(id)}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <div className="playerList">
+                          {visiblePlayers.map((p) => {
+                            const i = game.players.indexOf(p);
+                            const statusLabel = p.claimed
+                              ? ["Opened", "Purchased", "Wrapped", "Ready"][
+                                  p.step || 0
+                                ]
+                              : p.sent
+                                ? "Sent"
+                                : "Unopened";
+                            const statusClass = p.claimed
+                              ? "isDrawn"
+                              : p.sent
+                                ? "isDraft"
+                                : "isMuted";
+                            return (
+                              <div
+                                className="playerItem"
+                                role="group"
+                                aria-label={p.name}
+                                key={p.name}
+                              >
+                                <div className="playerItemHead">
+                                  <span className="playerBadge" aria-hidden="true">
+                                    {p.name.slice(0, 1).toUpperCase()}
+                                  </span>
+                                  <div className="playerIdentity">
+                                    <b>{p.name}</b>
+                                    {p.email && <small>{p.email}</small>}
+                                  </div>
+                                  <span className={"statusTag " + statusClass}>
+                                    <i aria-hidden="true" />
+                                    {statusLabel}
+                                  </span>
+                                </div>
+                                {p.ticket && (
+                                  <div className="inviteBar">
+                                    <button
+                                      className="codeChip"
+                                      aria-label={"Copy code for " + p.name}
+                                      onClick={() => copy(p.ticket)}
+                                    >
+                                      {copied === p.ticket ? (
+                                        <span role="status" className="copied">
+                                          Copied
+                                        </span>
+                                      ) : (
+                                        <Copy size={12} />
+                                      )}
+                                      <span>
+                                        {p.ticket.match(/.{4}/g).join(" ")}
+                                      </span>
+                                    </button>
+                                    <button
+                                      className="miniPillBtn"
+                                      aria-label={"Copy link for " + p.name}
+                                      onClick={() => copy(link(p))}
+                                    >
+                                      <Link2 size={13} />
+                                      {copied === link(p) ? "Copied" : "Link"}
+                                    </button>
+                                    {game.mail && p.email && (
+                                      <button
+                                        className="miniPillBtn"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          update(
+                                            "mail",
+                                            { index: i, ticket: p.ticket },
+                                            "Accepted for sending",
+                                          )
+                                        }
+                                      >
+                                        <Mail size={13} />
+                                        {p.sent ? "Resend" : "Email"}
+                                      </button>
+                                    )}
+                                    {confirmReplace === i ? (
+                                      <span className="inlineConfirm">
+                                        <button
+                                          type="button"
+                                          className="miniPillBtn isDanger"
+                                          disabled={busy}
+                                          onClick={() => {
+                                            setConfirmReplace(null);
+                                            update(
+                                              "rotate",
+                                              { index: i, ticket: p.ticket },
+                                              "New invitation created.",
+                                            );
+                                          }}
+                                        >
+                                          Confirm replace
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="miniPillBtn"
+                                          onClick={() => setConfirmReplace(null)}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="miniPillBtn isSubtle"
+                                        disabled={busy}
+                                        onClick={() => setConfirmReplace(i)}
+                                      >
+                                        Replace
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </>
               )}
               {!confirm && game.locked && (

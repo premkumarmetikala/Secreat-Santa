@@ -2848,17 +2848,32 @@ header nav .music {
   display: block;
   position: relative;
   min-height: 100svh;
-  background: radial-gradient(ellipse at top, #392a20, #161411 78%);
-  padding: max(22px, env(safe-area-inset-top), 5svh) 20px 40px;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, #443123, #171411 72%);
+  padding: max(22px, env(safe-area-inset-top), 4.5svh) 16px 48px;
 }
 .adminScreen .teamSheet {
   position: relative;
   margin: auto;
-  width: min(100%, 620px);
+  width: min(100%, 600px);
   text-align: left;
+  background: rgba(24, 20, 17, 0.78);
+  border: 1px solid rgba(255, 224, 175, 0.14);
+  border-radius: 28px;
+  padding: 26px 26px 24px;
+  box-shadow:
+    0 32px 72px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 245, 225, 0.12);
+  backdrop-filter: blur(28px);
 }
 .adminScreen .teamSheet:has(.account) {
-  max-width: 380px;
+  max-width: 400px;
+}
+@media (max-width: 640px) {
+  .adminScreen .teamSheet {
+    padding: 20px 18px;
+    border-radius: 24px;
+  }
 }
 .adminScreen .teamSheet h2 {
   font: 600 38px/1.1 F;
@@ -3114,6 +3129,150 @@ header nav .music {
 [data-action][data-loading="true"] {
   opacity: 0.85;
   cursor: wait;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.timer > div,
+.details span {
+  font-variant-numeric: tabular-nums;
+}
+.mission .card,
+.lobby .card {
+  border: 1px solid rgba(255, 224, 175, 0.18);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 245, 225, 0.16);
+}
+.mission .card .paper {
+  border-left: 2px solid rgba(255, 212, 133, 0.45);
+}
+.statusPill.isMuted {
+  background: #ffffff10;
+  border: 1px solid #ffffff20;
+  color: #e9dcc9a6;
+}
+.adminStatusBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.adminQuickTools {
+  gap: 6px;
+  align-items: center;
+}
+.miniPillBtn,
+.miniIconBtn,
+.codeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  background: #ffffff0e;
+  border: 1px solid #ffffff1c;
+  color: #f6e7d0;
+  cursor: pointer;
+}
+.miniIconBtn {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.codeChip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: #ffd992;
+  background: #ffd99214;
+  border-color: #ffd99238;
+}
+.miniPillBtn:hover:enabled,
+.miniIconBtn:hover:enabled,
+.codeChip:hover:enabled {
+  background: #ffffff1c;
+}
+.adminProgressTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: #ffffff12;
+  overflow: hidden;
+}
+.adminProgressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e5b869, #ffe2a8);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.subtleHint {
+  color: #e9dcc99e;
+  margin-bottom: 10px;
+}
+.playerList {
+  margin-top: 10px;
+  border-radius: 18px;
+  background: #ffffff07;
+  border: 1px solid #ffffff16;
+  overflow: hidden;
+}
+.playerItem {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.playerItem + .playerItem {
+  border-top: 1px solid #ffffff12;
+}
+.playerItemHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.playerBadge {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1f1710;
+  background: linear-gradient(155deg, #ffe2ab, #d9a75c);
+  flex-shrink: 0;
+}
+.playerIdentity {
+  flex: 1;
+  min-width: 0;
+}
+.playerIdentity b {
+  display: block;
+  font-size: 14px;
+  color: #fff6e6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.playerIdentity small {
+  font-size: 11.5px;
+  color: #e9dcc98c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inviteBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 38px;
+}
+@media (max-width: 480px) {
+  .inviteBar {
+    padding-left: 0;
+  }
 }
 /* Shared control states. Hover never changes size or position. */
 :root {
@@ -3924,4 +4083,443 @@ body .organizer .money :is(input, select):focus {
   .boxVisual {
     height: 124px;
   }
+}
+
+/* ==========================================================================
+   Refined Atelier Design System — Tactile Feedback, Admin & End-User Craft
+   ========================================================================== */
+
+/* Tactile pointer-down response (Apple Design: respond on press, not release) */
+@media (prefers-reduced-motion: no-preference) {
+  body button:enabled:active {
+    transform: scale(0.975);
+    transition: transform 90ms ease-out, background-color 140ms ease, filter 140ms ease;
+  }
+}
+
+/* Home: understated Saved exchanges trigger beside How to play */
+.nextActions .under {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nextActions .underDot {
+  color: #fff6e666;
+  font-size: 13px;
+  user-select: none;
+}
+
+/* Calm, editorial Lobby & Mission Card */
+.avatar div {
+  animation: none !important;
+  width: 46px;
+  height: 46px;
+  font-size: 24px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.avatarName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.details {
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 0;
+  color: #e9dcc9d9;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.details span {
+  gap: 6px;
+}
+.details svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Mission / Secret Reveal Card */
+.matchSpotlight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 2px;
+}
+.matchSpotlight .matchLabel {
+  margin: 0;
+  font-size: 13px;
+  color: #d9cdc2;
+  letter-spacing: 0.02em;
+}
+.matchSpotlight h2 {
+  margin: 0;
+  font-size: clamp(36px, 7vw, 48px);
+  line-height: 1.04;
+  color: #fffaf1;
+}
+.mission .card .paper {
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(255, 250, 240, 0.045);
+  border: 1px solid rgba(255, 224, 175, 0.16);
+  border-left: 2px solid rgba(244, 211, 156, 0.65);
+}
+.mission .card .paper strong {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.mission .card .paper p {
+  margin: 0;
+  color: #f4eadb;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.missionProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.progressLabel {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d9cdc2;
+  font-weight: 650;
+}
+.tools button.needsWish {
+  color: var(--gold);
+}
+.tools button.hasNotes {
+  color: #a9f0cf;
+}
+
+/* Admin Workspace Redesign */
+.adminHeader {
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.orgIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.orgLabel {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e5b869;
+  font-weight: 700;
+}
+.orgName {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: #fff6e6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adminDashboardBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.adminCount {
+  font-size: 13px;
+  color: #d9cdc2;
+  font-weight: 600;
+}
+.organizer .btn.compactAction {
+  width: auto;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  border-radius: 999px;
+}
+.adminSearch {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 0 0 4px;
+}
+
+/* Subtle Status Tags (replacing heavy pill-soup) */
+.statusTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.statusTag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.statusTag.isDrawn {
+  color: #8ee3bb;
+}
+.statusTag.isDraft {
+  color: #ffd78c;
+}
+.statusTag.isMuted {
+  color: #c7bbb0;
+}
+.summaryStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 14px;
+  font-size: 13px;
+  color: #d9cdc2;
+}
+.summaryDot {
+  opacity: 0.45;
+}
+.summaryMeta {
+  font-weight: 550;
+}
+
+/* Structured Form Sections & Roster Builder */
+.adminSection {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.rosterHead {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rosterSub {
+  font-size: 12px !important;
+  color: #c4b8ac !important;
+  margin-top: 2px;
+}
+.rosterRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.organizer .playerInputs {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.2fr) 38px;
+  align-items: center;
+  gap: 8px;
+}
+.rowIndex {
+  font-size: 11.5px;
+  color: #c4b8ac;
+  opacity: 0.7;
+  text-align: right;
+  user-select: none;
+}
+.organizer .playerInputs input {
+  height: 42px;
+  font-size: 14.5px;
+  padding: 0 11px;
+}
+.organizer .playerInputs button {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  color: #c4b8ac;
+}
+@media (max-width: 480px) {
+  .organizer .playerInputs {
+    grid-template-columns: 20px minmax(0, 1fr) 38px;
+    gap: 6px;
+    padding: 8px 0;
+  }
+  .organizer .playerInputs input[type="email"] {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .organizer .playerInputs button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+.bulkPasteBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 224, 175, 0.18);
+}
+.bulkPasteBox textarea {
+  height: 82px;
+  margin: 0;
+  font-size: 13.5px;
+  padding: 10px 12px;
+}
+.bulkPasteActions {
+  justify-content: space-between;
+}
+.miniPillBtn.isAccent {
+  background: rgba(255, 224, 173, 0.16);
+  border-color: rgba(255, 224, 173, 0.35);
+  color: #ffe3ae;
+}
+.miniPillBtn.isSubtle {
+  background: transparent;
+  border-color: transparent;
+  color: #c4b8ac;
+}
+.miniPillBtn.isSubtle:hover:enabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff6e6;
+}
+.miniPillBtn.isDanger {
+  background: rgba(214, 73, 80, 0.22);
+  border-color: rgba(255, 170, 162, 0.45);
+  color: #ffd0ca;
+}
+.inlineConfirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.adminActionRow {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 10px;
+}
+@media (max-width: 440px) {
+  .adminActionRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Segmented Filter (All / Unopened / Opened) */
+.segmentedFilter {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  gap: 2px;
+}
+.segmentedFilter button {
+  min-height: 32px !important;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: #d9cdc2;
+  background: transparent;
+}
+.segmentedFilter button.isActive {
+  background: rgba(255, 224, 173, 0.18);
+  color: #ffe6b8;
+}
+.statusMetric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.statusMetric small {
+  font-size: 12px !important;
+  color: #c4b8ac !important;
+}
+
+/* Styled Confirmation Panels */
+.confirmCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 224, 175, 0.22);
+}
+.confirmCard.isDanger {
+  background: rgba(168, 45, 60, 0.12);
+  border-color: rgba(255, 170, 162, 0.28);
+}
+.confirmCard h3 {
+  margin: 0;
+  font: 600 22px/1.15 F;
+  color: #fff6e6;
+}
+.confirmCard p {
+  margin: 0;
+  font-size: 14px;
+  color: #e4d7cd;
+  line-height: 1.5;
+}
+.confirmActions {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+.confirmActions .btn {
+  margin: 0 !important;
+}
+@media (max-width: 420px) {
+  .confirmActions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Compact Player Badge & Manage Row */
+.playerBadge {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+.adminManageRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+.adminSecondaryAction {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f6e7d0;
+  font-size: 13.5px;
+}
+.adminSecondaryAction:hover:enabled {
+  background: rgba(255, 255, 255, 0.1);
 }

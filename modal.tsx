@@ -56,12 +56,18 @@ export function FestiveModal({
               (organizer ? " teamSheet" : title === "Gift picks" ? " giftSheet" : "")
             }
             initial={
-              sheetMode
-                ? { opacity: 0, y: reduced ? 0 : isMobile ? 48 : 25 }
-                : false
+              reduced
+                ? { opacity: 0 }
+                : sheetMode
+                  ? { opacity: 0, y: isMobile ? 48 : 24 }
+                  : { opacity: 0, scale: 0.96, y: 10 }
             }
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.36, bounce: 0 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={
+              reduced
+                ? { duration: 0.16 }
+                : { type: "spring", duration: 0.36, bounce: 0 }
+            }
             drag={sheetMode ? "y" : false}
             dragListener={false}
             dragControls={controls}

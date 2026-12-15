@@ -767,6 +767,7 @@ export function Journey({
   claim,
   busy,
   last = "",
+  hasSaved = false,
   locked = false,
 }) {
   const autoRaf = useRef(0);
@@ -958,10 +959,18 @@ export function Journey({
               </Action>
             </form>
             <div className="under">
-              <button onClick={() => M("How to play")}>
+              <button type="button" onClick={() => M("How to play")}>
                 <CircleHelp aria-hidden="true" />
                 How to play
               </button>
+              {hasSaved && (
+                <>
+                  <span className="underDot" aria-hidden="true">·</span>
+                  <button type="button" onClick={() => M("Saved exchanges")}>
+                    Saved exchanges
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}
