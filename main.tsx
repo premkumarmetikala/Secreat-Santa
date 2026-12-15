@@ -156,6 +156,14 @@ async function auth() {
     ).join(""))
   );
 }
+async function resetPlayerAuth() {
+  if (client) {
+    await client.auth.signOut({ scope: "local" }).catch(() => {});
+  } else {
+    localStorage.removeItem("keySanta");
+  }
+  return auth();
+}
 async function api(a): Promise<Game> {
   const authorization = "Bearer " + (await auth());
   const send = async () => {
@@ -597,14 +605,35 @@ function App() {
     const n = ++seq.current;
     B(true);
     try {
-      const result = await requestJSON("/api", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + (await auth()),
-        },
-        body: JSON.stringify({ op: "redeem", ticket }),
-      });
+      let token = await auth();
+      let result: any;
+      try {
+        result = await requestJSON("/api", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token,
+          },
+          body: JSON.stringify({ op: "redeem", ticket }),
+        });
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          /already drew a name for this exchange/i.test(err.message)
+        ) {
+          token = await resetPlayerAuth();
+          result = await requestJSON("/api", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + token,
+            },
+            body: JSON.stringify({ op: "redeem", ticket }),
+          });
+        } else {
+          throw err;
+        }
+      }
       if (seq.current !== n) return;
 
       localStorage.santaLast = result.code;
