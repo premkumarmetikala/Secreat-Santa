@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { Action } from "./button";
 import { Film, Journey, Pill, Swash } from "./cinema";
-import { Snowflake, ArrowRight, Pointer } from "lucide-react";
+import { Snowflake, ArrowRight, Pointer, Loader2 } from "lucide-react";
 import "./style.css";
 type Invite = { name: string; email: string; ticket?: string };
 type Game = {
@@ -337,11 +337,17 @@ function InviteCodeCard({ g, notify }) {
     </div>
   );
 }
-function ChristmasLoader() {
+function ChristmasLoader({
+  inline = false,
+  label = "Just a moment…",
+}: {
+  inline?: boolean;
+  label?: string;
+} = {}) {
   return (
-    <div className="busy" role="status">
+    <div className={inline ? "inlineBusy" : "busy"} role="status">
       <Snowflake />
-      <p>Just a moment…</p>
+      <p>{label}</p>
       <div className="bulbs">
         {[1, 2, 3, 4, 5].map((i) => (
           <b key={i} style={{ animationDelay: i * 0.15 + "s" }}>
@@ -803,7 +809,16 @@ function App() {
                         : claim(params.get("invite") || "")
                     }
                   >
-                    {busy ? "Opening…" : invite ? "Join exchange" : "Open my gift"}
+                    {busy ? (
+                      <>
+                        <Loader2 className="spin" size={16} />
+                        Opening…
+                      </>
+                    ) : invite ? (
+                      "Join exchange"
+                    ) : (
+                      "Open my gift"
+                    )}
                   </Action>
                 </div>
               ) : screen === "home" ? (
@@ -899,7 +914,16 @@ function App() {
                               : act("draw")
                           }
                         >
-                          <Gift /> Draw names
+                          {busy ? (
+                            <>
+                              <Loader2 className="spin" size={16} />
+                              Drawing names…
+                            </>
+                          ) : (
+                            <>
+                              <Gift /> Draw names
+                            </>
+                          )}
                         </Action>
                       ) : (
                         <p>Waiting for the host to start the draw…</p>
@@ -976,7 +1000,7 @@ function App() {
         </main>
       )}
       {modal && modal !== "Sign in" && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ChristmasLoader label="Opening…" />}>
           <FestiveModal title={modal} close={() => M("")}>
           {modal === "Saved exchanges" ? (
             <>
@@ -997,7 +1021,9 @@ function App() {
               </div>
             </>
           ) : modal === "Play with friends" ? (
-            <Suspense fallback={<p>Loading…</p>}>
+            <Suspense
+              fallback={<ChristmasLoader inline label="Loading friends…" />}
+            >
               <Friends
                 close={() => M("")}
                 invite={invite}
@@ -1069,11 +1095,15 @@ function App() {
               </div>
             </>
           ) : modal === "Gift picks" ? (
-            <GiftPicks
-              budget={g?.budget}
-              recipient={g?.recipient?.name}
-              wish={g?.recipient?.wish}
-            />
+            <Suspense
+              fallback={<ChristmasLoader inline label="Loading gift picks…" />}
+            >
+              <GiftPicks
+                budget={g?.budget}
+                recipient={g?.recipient?.name}
+                wish={g?.recipient?.wish}
+              />
+            </Suspense>
           ) : modal === "Inbox" ? (
             g.messages.length ? (
               g.messages.map((m, i) => (
@@ -1236,13 +1266,26 @@ function App() {
                 />
               )}
               <Action priority="primary" disabled={busy}>
-                {create
-                  ? "Create exchange"
-                  : join
-                    ? "Join exchange"
-                    : wish
-                      ? "Save wishlist"
-                      : "Send anonymously"}
+                {busy ? (
+                  <>
+                    <Loader2 className="spin" size={16} />
+                    {create
+                      ? "Creating…"
+                      : join
+                        ? "Joining…"
+                        : wish
+                          ? "Saving…"
+                          : "Sending…"}
+                  </>
+                ) : create ? (
+                  "Create exchange"
+                ) : join ? (
+                  "Join exchange"
+                ) : wish ? (
+                  "Save wishlist"
+                ) : (
+                  "Send anonymously"
+                )}
               </Action>
             </form>
           )}

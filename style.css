@@ -2878,11 +2878,89 @@ header nav .music {
 }
 .authSkeleton {
   height: 210px;
-  background: repeating-linear-gradient(
-    transparent 0 23px,
-    #ffffff08 23px 70px
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #f6e7d0cc;
+  font-size: 13px;
+  background: linear-gradient(
+    90deg,
+    #ffffff06 25%,
+    #ffffff12 50%,
+    #ffffff06 75%
   );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s infinite linear;
   border-radius: 14px;
+}
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+.spin {
+  animation: spinLoader 0.85s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spinLoader {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.inlineLoader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff0d;
+  color: #e9dcc9cc;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.inlineBusy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 16px;
+  color: #fff6e6;
+}
+.inlineBusy svg {
+  width: 24px;
+  height: 24px;
+  color: #f7cf86;
+  animation: spinLoader 4s linear infinite;
+}
+.sceneLoader {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #141519cc;
+  border: 1px solid #ffffff24;
+  color: #f7ead6;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+.organizer .feedback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 /* Shared control states. Hover never changes size or position. */
 :root {

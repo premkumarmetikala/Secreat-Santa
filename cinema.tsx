@@ -28,6 +28,7 @@ import {
   ChevronDown,
   CircleHelp,
   User,
+  Loader2,
 } from "lucide-react";
 
 const captions = [
@@ -82,36 +83,83 @@ import bellsAudioUrl from "./bells-audio.mp3";
 let frames: string[] = Array(192).fill("");
 let homePromise: Promise<void> | null = null;
 let revealPromise: Promise<void> | null = null;
-function loadFilmFrames(part: "home" | "reveal", onReady?: () => void) {
-  if (part === "home") {
-    if (!homePromise && typeof window !== "undefined") {
-      homePromise = fetch("/film-home.bin")
-        .then((r) => (r.ok ? r.text() : ""))
-        .then((text) => {
-          if (text) {
-            const lines = text.trim().split("\n");
-            for (let i = 0; i < lines.length && i <= 110; i++)
-              frames[i] = lines[i];
-          }
-        })
-        .catch(() => {});
+const homeListeners = new Set<(idx: number) => void>();
+const revealListeners = new Set<(idx: number) => void>();
+
+async function streamFrames(
+  url: string,
+  offset: number,
+  maxCount: number,
+  listeners: Set<(idx: number) => void>,
+) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    if (!res.body?.getReader) {
+      const text = await res.text();
+      const lines = text.trim().split("\n");
+      for (let i = 0; i < lines.length && i < maxCount; i++) {
+        frames[offset + i] = lines[i];
+        listeners.forEach((fn) => fn(offset + i));
+      }
+      return;
     }
-    homePromise?.then(() => onReady?.());
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let carry = "";
+    let idx = 0;
+    while (idx < maxCount) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      carry += decoder.decode(value, { stream: true });
+      let nl = carry.indexOf("\n");
+      while (nl !== -1 && idx < maxCount) {
+        const line = carry.slice(0, nl).trim();
+        carry = carry.slice(nl + 1);
+        if (line) {
+          frames[offset + idx] = line;
+          const readyIdx = offset + idx;
+          listeners.forEach((fn) => fn(readyIdx));
+          idx++;
+        }
+        nl = carry.indexOf("\n");
+      }
+    }
+    carry += decoder.decode();
+    const tail = carry.trim();
+    if (tail && idx < maxCount) {
+      frames[offset + idx] = tail;
+      listeners.forEach((fn) => fn(offset + idx));
+    }
+  } catch {
+    // Ignore transient offline/aborted reads
+  }
+}
+
+function loadFilmFrames(
+  part: "home" | "reveal",
+  onFrame?: (idx: number) => void,
+  onDone?: () => void,
+) {
+  if (part === "home") {
+    if (onFrame) homeListeners.add(onFrame);
+    if (!homePromise && typeof window !== "undefined") {
+      homePromise = streamFrames("/film-home.bin", 0, 111, homeListeners);
+    }
+    homePromise?.then(() => {
+      if (onFrame) homeListeners.delete(onFrame);
+      onDone?.();
+    });
     return homePromise;
   }
+  if (onFrame) revealListeners.add(onFrame);
   if (!revealPromise && typeof window !== "undefined") {
-    revealPromise = fetch("/film-reveal.bin")
-      .then((r) => (r.ok ? r.text() : ""))
-      .then((text) => {
-        if (text) {
-          const lines = text.trim().split("\n");
-          for (let i = 0; i < lines.length && 111 + i < frames.length; i++)
-            frames[111 + i] = lines[i];
-        }
-      })
-      .catch(() => {});
+    revealPromise = streamFrames("/film-reveal.bin", 111, 81, revealListeners);
   }
-  revealPromise?.then(() => onReady?.());
+  revealPromise?.then(() => {
+    if (onFrame) revealListeners.delete(onFrame);
+    onDone?.();
+  });
   return revealPromise;
 }
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -332,7 +380,8 @@ function playGiftRevealAudio(enabled: boolean) {
 export function Film({ screen, opening, locked = false, sound = true }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     motionOff = useReducedMotion(),
-    soundRef = useRef(sound);
+    soundRef = useRef(sound),
+    [buffering, setBuffering] = useState(false);
   soundRef.current = sound;
   useEffect(() => {
     if (!sound) {
@@ -473,14 +522,23 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       if (filmStarted || !active) return;
       filmStarted = true;
       const part = screen === "home" || screen === "lobby" ? "home" : "reveal";
-      loadFilmFrames(part, () => {
-        if (!active) return;
-        warmBatch();
-        wake();
-      });
-      if (part === "home" && screen === "home") {
-        window.setTimeout(() => active && loadFilmFrames("reveal"), 3500);
-      }
+      loadFilmFrames(
+        part,
+        (idx) => {
+          if (!active) return;
+          get(idx);
+          wake();
+        },
+        () => {
+          if (!active) return;
+          setBuffering(false);
+          warmBatch();
+          wake();
+          if (part === "home" && screen === "home") {
+            window.setTimeout(() => active && loadFilmFrames("reveal"), 600);
+          }
+        },
+      );
     };
     const kick = () => {
       clearTimeout(idleTimer);
@@ -489,7 +547,7 @@ export function Film({ screen, opening, locked = false, sound = true }) {
     if (screen !== "home" || locked) {
       startFilm();
     } else {
-      idleTimer = window.setTimeout(startFilm, 2200);
+      idleTimer = window.setTimeout(startFilm, 800);
       window.addEventListener("scroll", kick, { once: true, passive: true });
       window.addEventListener("wheel", kick, { once: true, passive: true });
       window.addEventListener("touchstart", kick, { once: true, passive: true });
@@ -581,8 +639,11 @@ export function Film({ screen, opening, locked = false, sound = true }) {
         ctx.drawImage(img, 0, 0, c.width, c.height);
         last = drawIdx;
         c.dataset.frame = String(drawIdx);
+        setBuffering(false);
       } else if (last === -1 && poster.complete && poster.naturalWidth) {
         ctx.drawImage(poster, 0, 0, c.width, c.height);
+      } else if (screen === "home" && target > 0.02 && !frames[i]) {
+        setBuffering(true);
       }
       for (let j = 1; j <= 12; j++) {
         get(i + j * (target < pos ? -1 : 1));
@@ -625,6 +686,12 @@ export function Film({ screen, opening, locked = false, sound = true }) {
       )}
       <canvas width={1920} height={1080} ref={canvas} />
       <div className="veil" />
+      {buffering && (
+        <div className="sceneLoader" role="status">
+          <Loader2 className="spin" size={14} />
+          <span>Loading scene…</span>
+        </div>
+      )}
       {Array.from({ length: 46 }, (_, i) => (
         <i
           key={i}
@@ -825,7 +892,16 @@ export function Journey({
                 />
               </label>
               <Action disabled={busy} priority="primary" className="lead">
-                Open my gift <ArrowRight />
+                {busy ? (
+                  <>
+                    <Loader2 className="spin" size={16} />
+                    Opening…
+                  </>
+                ) : (
+                  <>
+                    Open my gift <ArrowRight />
+                  </>
+                )}
               </Action>
             </form>
             <div className="under">

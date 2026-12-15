@@ -16,6 +16,7 @@ import {
   Check,
   Pencil,
   RotateCcw,
+  Loader2,
 } from "lucide-react";
 function messageFor(error) {
   if (error.code === "over_email_send_rate_limit" || error.status === 429)
@@ -529,7 +530,10 @@ export function Admin({ request, day, future, initial }) {
           role="status"
           aria-label="Loading account"
           className="authSkeleton"
-        />
+        >
+          <Loader2 className="spin" size={22} />
+          <span>Checking your session…</span>
+        </div>
       ) : mode === "sent" ? (
         <div className="inbox">
           <MailCheck size={36} />
@@ -580,6 +584,12 @@ export function Admin({ request, day, future, initial }) {
                 }[mode]
               }
             </p>
+            {!ready && mode === "signin" && (
+              <div className="inlineLoader" role="status">
+                <Loader2 className="spin" size={14} />
+                <span>Connecting sign-in…</span>
+              </div>
+            )}
             {ready && !local.current && google && mode === "signin" && (
               <>
                 <div className="methods">
@@ -712,15 +722,28 @@ export function Admin({ request, day, future, initial }) {
               </small>
             )}
             <Action priority="primary" disabled={busy}>
-              {busy
-                ? "Please wait…"
-                : {
-                    signin: "Sign in",
-                    signup: "Create account",
-                    link: "Email me a sign-in link",
-                    forgot: "Send reset link",
-                    reset: "Save new password",
-                  }[mode]}
+              {busy ? (
+                <>
+                  <Loader2 className="spin" size={16} />
+                  {
+                    {
+                      signin: "Signing in…",
+                      signup: "Creating account…",
+                      link: "Sending link…",
+                      forgot: "Sending reset link…",
+                      reset: "Saving password…",
+                    }[mode]
+                  }
+                </>
+              ) : (
+                {
+                  signin: "Sign in",
+                  signup: "Create account",
+                  link: "Email me a sign-in link",
+                  forgot: "Send reset link",
+                  reset: "Save new password",
+                }[mode]
+              )}
             </Action>
             {mode === "signin" && ready && !local.current && (
               <button
@@ -1262,7 +1285,12 @@ export function Admin({ request, day, future, initial }) {
       )}
       {(error || note || busy) && (
         <div role={error ? "alert" : "status"} className="feedback">
-          {error || note || "Working…"}
+          {error || note || (
+            <>
+              <Loader2 className="spin" size={15} />
+              <span>Working…</span>
+            </>
+          )}
         </div>
       )}
     </section>
