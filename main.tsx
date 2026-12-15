@@ -820,23 +820,15 @@ function App() {
                   <h1>Your gift awaits.</h1>
                   <Action
                     priority="primary"
-                    disabled={busy}
+                    loading={busy}
+                    loadingLabel="Opening…"
                     onClick={() =>
                       invite
                         ? M("Join an exchange")
                         : claim(params.get("invite") || "")
                     }
                   >
-                    {busy ? (
-                      <>
-                        <Loader2 className="spin" size={16} />
-                        Opening…
-                      </>
-                    ) : invite ? (
-                      "Join exchange"
-                    ) : (
-                      "Open my gift"
-                    )}
+                    {invite ? "Join exchange" : "Open my gift"}
                   </Action>
                 </div>
               ) : screen === "home" ? (
@@ -868,11 +860,6 @@ function App() {
                         <Users size={15} /> Gift exchange
                       </small>
                       <h2>{g.title}</h2>
-                      <Details g={g} />
-                      <CountdownTimer date={g.date} now={now} />
-                      {!g.recipient && !demo && !g.managed && (
-                        <InviteCodeCard g={g} notify={notify} />
-                      )}
                       <Details g={g} />
                       <CountdownTimer date={g.date} now={now} />
                       {!g.recipient && !demo && !g.managed && (
@@ -925,23 +912,16 @@ function App() {
                       ) : g.i === 0 ? (
                         <Action
                           priority="primary"
-                          disabled={g.players.length < 3 || busy}
+                          loading={busy}
+                          loadingLabel="Drawing names…"
+                          disabled={g.players.length < 3}
                           onClick={() =>
                             g.pending.length
                               ? M("Start without pending guests?")
                               : act("draw")
                           }
                         >
-                          {busy ? (
-                            <>
-                              <Loader2 className="spin" size={16} />
-                              Drawing names…
-                            </>
-                          ) : (
-                            <>
-                              <Gift /> Draw names
-                            </>
-                          )}
+                          <Gift /> Draw names
                         </Action>
                       ) : (
                         <p>Waiting for the host to start the draw…</p>
@@ -1283,34 +1263,35 @@ function App() {
                   }
                 />
               )}
-              <Action priority="primary" disabled={busy}>
-                {busy ? (
-                  <>
-                    <Loader2 className="spin" size={16} />
-                    {create
-                      ? "Creating…"
-                      : join
-                        ? "Joining…"
-                        : wish
-                          ? "Saving…"
-                          : "Sending…"}
-                  </>
-                ) : create ? (
-                  "Create exchange"
-                ) : join ? (
-                  "Join exchange"
-                ) : wish ? (
-                  "Save wishlist"
-                ) : (
-                  "Send anonymously"
-                )}
+              <Action
+                priority="primary"
+                loading={busy}
+                loadingLabel={
+                  create
+                    ? "Creating…"
+                    : join
+                      ? "Joining…"
+                      : wish
+                        ? "Saving…"
+                        : "Sending…"
+                }
+              >
+                {create
+                  ? "Create exchange"
+                  : join
+                    ? "Join exchange"
+                    : wish
+                      ? "Save wishlist"
+                      : "Send anonymously"}
               </Action>
             </form>
           )}
         </FestiveModal>
         </Suspense>
       )}
-      {busy && <ChristmasLoader />}
+      {busy && !modal && screen !== "lobby" && screen !== "invitation" && (
+        <ChristmasLoader />
+      )}
       {toast && (
         <div role="status" className="toast">
           {toast}

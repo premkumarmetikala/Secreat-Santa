@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Loader2 } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { twMerge as cn } from "tailwind-merge";
 import { Slot } from "radix-ui";
@@ -73,13 +74,33 @@ const treatments = {
 export function Action({
   priority,
   className = "",
+  loading = false,
+  loadingLabel,
+  disabled,
+  children,
   ...props
-}: React.ComponentProps<"button"> & { priority: keyof typeof treatments }) {
+}: React.ComponentProps<"button"> & {
+  priority: keyof typeof treatments;
+  loading?: boolean;
+  loadingLabel?: string;
+}) {
   return (
     <button
       data-action={priority}
+      data-loading={loading || undefined}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={treatments[priority] + " " + className}
       {...props}
-    />
+    >
+      {loading ? (
+        <>
+          <Loader2 className="spin" size={16} aria-hidden="true" />
+          <span>{loadingLabel || children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }

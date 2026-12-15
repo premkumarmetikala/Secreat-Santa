@@ -2962,6 +2962,159 @@ header nav .music {
   justify-content: center;
   gap: 8px;
 }
+.adminHeader {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.orgBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ffffff10;
+  border: 1px solid #ffffff1c;
+  color: #f7e6cc;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signOutBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff0a;
+  border: 1px solid #ffffff1a;
+  color: #e9dcc9;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.signOutBtn:hover {
+  background: #ffffff16;
+}
+.emptyState {
+  margin-top: 14px;
+  padding: 28px 18px;
+  border-radius: 18px;
+  border: 1px dashed #ffffff24;
+  background: #ffffff06;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  color: #f4e6d2;
+}
+.emptyState svg {
+  color: #f7cf86;
+  margin-bottom: 2px;
+}
+.emptyState p {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.emptyState small {
+  color: #e9dcc99e;
+  font-size: 12px;
+}
+.exchangeListAdmin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.entry.exchangeCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #ffffff10, #ffffff06);
+  border: 1px solid #ffffff1f;
+  box-shadow: inset 0 1px 0 #ffffff1a;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+.entry.exchangeCard:hover:enabled {
+  transform: translateY(-1px);
+  background: linear-gradient(160deg, #ffffff18, #ffffff0a);
+  border-color: #f7cf8655;
+}
+.exchangeCardBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.exchangeCardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.exchangeCardTop strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: #fff6e6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entryArrow {
+  color: #e9dcc988;
+  flex-shrink: 0;
+}
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+}
+.statusPill.isDrawn {
+  background: #42a87b29;
+  border: 1px solid #6ad1a355;
+  color: #a9f0cf;
+}
+.statusPill.isDraft {
+  background: #f5b95b24;
+  border: 1px solid #f7cf8652;
+  color: #ffe0a8;
+}
+.summaryBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.summaryPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 550;
+  background: #ffffff0e;
+  border: 1px solid #ffffff1c;
+  color: #e9dcc9d9;
+}
+[data-action][data-loading="true"] {
+  opacity: 0.85;
+  cursor: wait;
+}
 /* Shared control states. Hover never changes size or position. */
 :root {
   --wash: rgb(255 238 208 / 0.1);

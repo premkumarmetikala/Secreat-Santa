@@ -12,6 +12,7 @@ import {
   Link2,
   LogOut,
   ChevronLeft,
+  ChevronRight,
   Lock,
   Check,
   Pencil,
@@ -553,7 +554,9 @@ export function Admin({ request, day, future, initial }) {
           <strong>{address.trim()}</strong>
           <Action
             priority="primary"
-            disabled={busy || seconds > 0}
+            loading={busy}
+            loadingLabel="Sending…"
+            disabled={seconds > 0}
             onClick={() => task(() => sendAgain(kind))}
           >
             {seconds ? "Resend in " + seconds + "s" : "Resend email"}
@@ -727,21 +730,20 @@ export function Admin({ request, day, future, initial }) {
                 {invalid}
               </small>
             )}
-            <Action priority="primary" disabled={busy}>
-              {busy ? (
-                <>
-                  <Loader2 className="spin" size={16} />
-                  {
-                    {
-                      signin: "Signing in…",
-                      signup: "Creating account…",
-                      link: "Sending link…",
-                      forgot: "Sending reset link…",
-                      reset: "Saving password…",
-                    }[mode]
-                  }
-                </>
-              ) : (
+            <Action
+              priority="primary"
+              loading={busy}
+              loadingLabel={
+                {
+                  signin: "Signing in…",
+                  signup: "Creating account…",
+                  link: "Sending link…",
+                  forgot: "Sending reset link…",
+                  reset: "Saving password…",
+                }[mode]
+              }
+            >
+              {
                 {
                   signin: "Sign in",
                   signup: "Create account",
@@ -749,7 +751,7 @@ export function Admin({ request, day, future, initial }) {
                   forgot: "Send reset link",
                   reset: "Save new password",
                 }[mode]
-              )}
+              }
             </Action>
             {mode === "signin" && ready && !local.current && (
               <button
@@ -790,9 +792,10 @@ export function Admin({ request, day, future, initial }) {
         </>
       ) : mode === "games" ? (
         <>
-          <div className="row">
-            <span>{company || email || "Organizer"}</span>
+          <div className="row adminHeader">
+            <span className="orgBadge">{company || email || "Organizer"}</span>
             <button
+              className="signOutBtn"
               disabled={busy}
               onClick={() =>
                 task(async () => {
@@ -816,7 +819,7 @@ export function Admin({ request, day, future, initial }) {
                 })
               }
             >
-              <LogOut size={16} />
+              {busy ? <Loader2 className="spin" size={14} /> : <LogOut size={14} />}
               Sign out
             </button>
           </div>
@@ -825,22 +828,39 @@ export function Admin({ request, day, future, initial }) {
             Create exchange
           </Action>
           {games.length === 0 ? (
-            <small>No exchanges yet.</small>
+            <div className="emptyState">
+              <Snowflake size={22} aria-hidden="true" />
+              <p>No exchanges yet</p>
+              <small>Create your first Secret Santa in under a minute.</small>
+            </div>
           ) : (
-            games.map((g) => (
-              <button
-                className="entry"
-                key={g.code}
-                onClick={() => updateGame(g.code)}
-                disabled={busy}
-              >
-                {g.title}
-                <small>
-                  {g.count} players · {g.locked ? "Draw locked" : "Draft"} ·{" "}
-                  {g.date}
-                </small>
-              </button>
-            ))
+            <div className="exchangeListAdmin">
+              {games.map((g) => (
+                <button
+                  className="entry exchangeCard"
+                  key={g.code}
+                  onClick={() => updateGame(g.code)}
+                  disabled={busy}
+                >
+                  <div className="exchangeCardBody">
+                    <div className="exchangeCardTop">
+                      <strong>{g.title}</strong>
+                      <span
+                        className={
+                          "statusPill " + (g.locked ? "isDrawn" : "isDraft")
+                        }
+                      >
+                        {g.locked ? "Drawn" : "Draft"}
+                      </span>
+                    </div>
+                    <small>
+                      {g.count} players · {g.date}
+                    </small>
+                  </div>
+                  <ChevronRight size={16} className="entryArrow" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           )}
         </>
       ) : (
@@ -916,20 +936,25 @@ export function Admin({ request, day, future, initial }) {
                 </label>
               </div>
               {roster}
-              <Action disabled={busy} priority="primary">
+              <Action loading={busy} loadingLabel="Saving exchange…" priority="primary">
                 Save exchange
               </Action>
             </form>
           ) : (
             <>
-              <small className="summaryLine">
-                {game.budget} ·{" "}
-                {new Date(game.date + "T00:00").toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </small>
+              <div className="summaryBar">
+                <span className={"statusPill " + (game.locked ? "isDrawn" : "isDraft")}>
+                  {game.locked ? "Matches drawn" : "Draft"}
+                </span>
+                <span className="summaryPill">{game.budget}</span>
+                <span className="summaryPill">
+                  {new Date(game.date + "T00:00").toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
               {confirm === "delete" ? (
                 <form
                   onSubmit={(e) => {
@@ -957,7 +982,11 @@ export function Admin({ request, day, future, initial }) {
                     matches.
                     <input name="confirm" required />
                   </label>
-                  <Action priority="destructive" disabled={busy}>
+                  <Action
+                    priority="destructive"
+                    loading={busy}
+                    loadingLabel="Deleting…"
+                  >
                     Delete permanently
                   </Action>
                   <button type="button" onClick={() => ask("")}>
@@ -972,7 +1001,8 @@ export function Admin({ request, day, future, initial }) {
                   </p>
                   <Action
                     priority="primary"
-                    disabled={busy}
+                    loading={busy}
+                    loadingLabel="Drawing names…"
                     onClick={() => update("launch", { players, title: titleEdit, rev: game.rev })}
                   >
                     Lock and draw
@@ -1019,7 +1049,11 @@ export function Admin({ request, day, future, initial }) {
                       />
                     </div>
                   ))}
-                  <Action priority="primary" disabled={busy}>
+                  <Action
+                    priority="primary"
+                    loading={busy}
+                    loadingLabel="Saving changes…"
+                  >
                     Save changes
                   </Action>
                   <button type="button" onClick={() => ask("")}>
@@ -1034,7 +1068,8 @@ export function Admin({ request, day, future, initial }) {
                   </p>
                   <Action
                     priority="destructive"
-                    disabled={busy}
+                    loading={busy}
+                    loadingLabel="Resetting…"
                     onClick={() =>
                       update("reset", { rev: game.rev }, "Game reset.")
                     }
@@ -1123,7 +1158,8 @@ export function Admin({ request, day, future, initial }) {
                     remaining.length > 0 && (
                       <Action
                         priority="primary"
-                        disabled={busy}
+                        loading={busy}
+                        loadingLabel="Sending invitations…"
                         onClick={() =>
                           task(async () => {
                             let sent = 0;
